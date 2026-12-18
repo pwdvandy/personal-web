@@ -1,20 +1,21 @@
+/* Follows the system theme until the user picks one (data-theme on <html>) */
 :root {
-  --bg: #fafaf7;
-  --fg: #111;
-  --muted: #6b6b6b;
-  --accent: #ff4d00;
+  color-scheme: light dark;
+  /* Black, white and gray only */
+  --bg: light-dark(#fff, #000);
+  --fg: light-dark(#000, #fff);
+  --muted: light-dark(#6b6b6b, #8a8a8a);
   --font: system-ui, sans-serif;
   --space: clamp(1rem, 4vw, 3rem);
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
 
-html {
-  color-scheme: light;
-  -webkit-font-smoothing: antialiased;
-}
+[data-theme='light'] { color-scheme: light; }
+[data-theme='dark'] { color-scheme: dark; }
+
+html { -webkit-font-smoothing: antialiased; }
 
 body {
   min-height: 100dvh;
@@ -28,11 +29,18 @@ img, svg, video { display: block; max-width: 100%; }
 
 a {
   color: inherit;
-  &:hover { color: var(--accent); }
+  &:hover { color: var(--muted); }
 }
 
 /* Native cross-page transitions, no JS */
 @view-transition { navigation: auto; }
+
+/* Theme switch reveals the new theme as a circle (animated in ThemeCord) */
+.theme-vt::view-transition-old(root),
+.theme-vt::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
 
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }

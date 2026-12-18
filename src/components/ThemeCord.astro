@@ -1,0 +1,283 @@
+<!-- The button is a static hit box; the rope is simulated and drawn inside it.
+     Markup holds a straight resting chain so it renders without JS. -->
+<!-- tabindex: Safari leaves buttons out of the Tab order by default -->
+<button class="lamp" type="button" tabindex="0" aria-label="Dark mode" aria-pressed="false">
+  <svg class="rope" aria-hidden="true">
+    <polyline class="link" points="0,96 0,0" />
+    <polyline class="beads" points="0,96 0,0" />
+    <g class="ball" transform="translate(0 101)">
+      <circle class="ring" r="10" />
+      <circle r="6" />
+      <circle class="shine" cx="-1.8" cy="-1.8" r="1.5" />
+    </g>
+  </svg>
+</button>
+
+<style>
+  .lamp {
+    position: fixed;
+    top: 0;
+    right: clamp(1.5rem, 6vw, 4rem);
+    z-index: 10;
+    width: 64px;
+    height: 128px; /* LEN (96) + ball + slack */
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    cursor: grab;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .lamp:active { cursor: grabbing; }
+  .lamp:focus-visible { outline: none; }
+
+  /* Zero-size SVG at the anchor point; everything draws in overflow */
+  .rope {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    fill: currentColor;
+  }
+
+  .link,
+  .beads {
+    fill: none;
+    stroke: currentColor;
+    stroke-linejoin: round;
+  }
+
+  /* Round caps on near-zero dashes draw the beads, and they follow the curve */
+  .beads {
+    stroke-width: 4.6;
+    stroke-linecap: round;
+    stroke-dasharray: 0.01 5.99;
+  }
+
+  .shine {
+    fill: var(--bg);
+    opacity: 0.35;
+  }
+
+  .ring {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    opacity: 0;
+  }
+
+  .lamp:focus-visible .ring { opacity: 1; }
+</style>
+
+<script>
+  const lamp = document.querySelector<HTMLButtonElement>('.lamp')!;
+  const link = lamp.querySelector<SVGPolylineElement>('.link')!;
+  const beads = lamp.querySelector<SVGPolylineElement>('.beads')!;
+  const ball = lamp.querySelector<SVGGElement>('.ball')!;
+  const root = document.documentElement;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Rope tuning
+  const N = 16; // segments
+  const LEN = 96; // resting chain length, px
+  const BALL_R = 6;
+  const THRESHOLD = 40; // px pulled past rest that flips the theme
+  const MAX_PULL = 80; // rubber band ceiling
+  const GRAVITY = 1800; // px/s²
+  const STEP = 1 / 120; // fixed physics step, s
+  const DAMPING = 0.994; // velocity kept per step
+  const ITERATIONS = 14; // constraint passes per step; more = stiffer chain
+  const BALL_WEIGHT = 0.35; // inverse mass of the last node, so the ball is heavier than a bead
+  const MAX_SPEED = 18; // px per step, stops wild flings
+
+  type Node = { x: number; y: number; px: number; py: number };
+  const nodes: Node[] = Array.from({ length: N + 1 }, () => ({ x: 0, y: 0, px: 0, py: 0 }));
+  const end = nodes[N];
+
+  let length = LEN; // current chain length, eases toward target
+  let target = LEN;
+  let pinned: { x: number; y: number } | null = null; // end node held by the pointer
+
+  // Straight, still chain, same as the markup
+  function reset() {
+    length = target = LEN;
+    nodes.forEach((n, i) => { n.x = n.px = 0; n.y = n.py = (i * LEN) / N; });
+  }
+  reset();
+
+  // ---------- theme ----------
+
+  function current() {
+    return root.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  }
+  function sync() {
+    lamp.setAttribute('aria-pressed', String(current() === 'dark'));
+  }
+  sync();
+
+  function toggle() {
+    const next = current() === 'dark' ? 'light' : 'dark';
+    const apply = () => {
+      root.dataset.theme = next;
+      try { localStorage.setItem('theme', next); } catch {}
+      sync();
+    };
+    if (!document.startViewTransition || reduce.matches) return apply();
+
+    // New theme grows as a circle from the ball
+    const { left, top, width, height } = ball.getBoundingClientRect();
+    const x = left + width / 2;
+    const y = top + height / 2;
+    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.classList.add('theme-vt');
+    const vt = document.startViewTransition(apply);
+    vt.ready.then(() =>
+      root.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+        { duration: 700, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', pseudoElement: '::view-transition-new(root)' },
+      ),
+    );
+    vt.finished.finally(() => root.classList.remove('theme-vt'));
+  }
+
+  // ---------- simulation (Verlet integration + distance constraints) ----------
+
+  function step() {
+    for (let i = 1; i <= N; i++) {
+      const n = nodes[i];
+      let vx = (n.x - n.px) * DAMPING;
+      let vy = (n.y - n.py) * DAMPING;
+      const speed = Math.hypot(vx, vy);
+      if (speed > MAX_SPEED) { vx *= MAX_SPEED / speed; vy *= MAX_SPEED / speed; }
+      n.px = n.x;
+      n.py = n.y;
+      n.x += vx;
+      n.y += vy + GRAVITY * STEP * STEP;
+      if (n.y < 0) n.y = 0; // the ceiling: nothing swings above the top edge
+    }
+
+    // Chain reels back in fast, which is what whips it on release
+    length += (target - length) * 0.12;
+    const seg = length / N;
+    const endWeight = pinned ? 0 : BALL_WEIGHT;
+
+    for (let k = 0; k < ITERATIONS; k++) {
+      if (pinned) { end.x = pinned.x; end.y = pinned.y; }
+      for (let i = 0; i < N; i++) {
+        const a = nodes[i];
+        const b = nodes[i + 1];
+        const wa = i === 0 ? 0 : 1; // node 0 is the fixed anchor
+        const wb = i === N - 1 ? endWeight : 1;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy) || 0.0001;
+        const diff = (d - seg) / d / (wa + wb);
+        a.x += dx * diff * wa;
+        a.y += dy * diff * wa;
+        b.x -= dx * diff * wb;
+        b.y -= dy * diff * wb;
+      }
+    }
+  }
+
+  function draw() {
+    // Bottom-up, so the bead pattern starts at the ball and travels with it
+    let pts = '';
+    for (let i = N; i >= 0; i--) pts += `${nodes[i].x.toFixed(2)},${nodes[i].y.toFixed(2)} `;
+    link.setAttribute('points', pts);
+    beads.setAttribute('points', pts);
+
+    const prev = nodes[N - 1];
+    const dx = end.x - prev.x;
+    const dy = end.y - prev.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const off = BALL_R - 1; // ball hangs just below the last bead
+    ball.setAttribute('transform', `translate(${(end.x + (dx / d) * off).toFixed(2)} ${(end.y + (dy / d) * off).toFixed(2)})`);
+  }
+
+  // Runs only while something moves, then sleeps
+  let raf = 0;
+  let last = 0;
+  let acc = 0;
+  let still = 0; // consecutive frames without motion
+
+  function frame(t: number) {
+    acc += Math.min((t - last) / 1000, 1 / 30);
+    last = t;
+    while (acc >= STEP) { step(); acc -= STEP; }
+    draw();
+
+    // A swing pauses for a frame or two at each turn, so sleep only after a run of still frames
+    const moving = nodes.some((n) => Math.abs(n.x - n.px) + Math.abs(n.y - n.py) > 0.01);
+    still = pinned || moving || Math.abs(target - length) > 0.05 ? 0 : still + 1;
+    raf = still < 20 ? requestAnimationFrame(frame) : 0;
+  }
+
+  function wake() {
+    if (raf) return;
+    last = performance.now();
+    acc = 0;
+    raf = requestAnimationFrame(frame);
+  }
+
+  // ---------- input ----------
+
+  // Tap or keyboard: yank the chain down, flip at the bottom, let it spring back
+  function tug() {
+    if (reduce.matches) return toggle();
+    target = LEN + THRESHOLD + 8;
+    end.px = end.x + (Math.random() - 0.5) * 6; // small random sideways kick
+    end.py = end.y - 6;
+    wake();
+    setTimeout(() => { target = LEN; toggle(); }, 140);
+  }
+
+  let drag: { x: number; y: number; ex: number; ey: number; extra: number } | null = null;
+
+  lamp.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX, y: e.clientY, ex: end.x, ey: end.y, extra: 0 };
+    lamp.setPointerCapture(e.pointerId);
+  });
+
+  lamp.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    let x = drag.ex + e.clientX - drag.x;
+    let y = drag.ey + e.clientY - drag.y;
+    // Only pulling down reels out chain; sideways moves swing the ball on its arc
+    drag.extra = Math.max(0, y - LEN);
+    target = LEN + MAX_PULL * (1 - Math.exp(-drag.extra / MAX_PULL)); // rubber band
+    const d = Math.hypot(x, y) || 1;
+    if (d > target) { x *= target / d; y *= target / d; }
+    pinned = { x, y };
+    wake();
+  });
+
+  lamp.addEventListener('pointerup', (e) => {
+    if (!drag) return;
+    const moved = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+    const flip = drag.extra > THRESHOLD;
+    drag = null;
+    pinned = null;
+    target = LEN;
+    if (moved < 4) return tug();
+    if (flip) toggle();
+    if (reduce.matches) { reset(); draw(); }
+    else wake();
+  });
+
+  lamp.addEventListener('pointercancel', () => {
+    drag = null;
+    pinned = null;
+    target = LEN;
+    wake();
+  });
+
+  // Keyboard and screen readers fire click with detail 0; pointer clicks are handled above
+  lamp.addEventListener('click', (e) => {
+    if (e.detail === 0) tug();
+  });
+</script>

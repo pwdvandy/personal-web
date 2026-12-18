@@ -1,6 +1,6 @@
 # Personal web
 
-Tomas Boda's personal portfolio with a CV page. The design goals are clean layout, smooth animation and a few playful interactions. The design is still in research, so treat current colors, fonts and copy as placeholders.
+Tomas Boda's personal portfolio with a CV page. The design goals are clean layout, smooth animation and a few playful interactions. The design is still in research, so treat current fonts and copy as placeholders.
 
 ## Stack
 
@@ -18,6 +18,7 @@ Tomas Boda's personal portfolio with a CV page. The design goals are clean layou
 
 ## Rules
 
+- The palette is black, white and gray only: `--bg`, `--fg` and `--muted` in `global.css`. No accent colors.
 - Keep JavaScript off the page unless it does something CSS can't. Reach for native CSS first: `@view-transition`, `animation-timeline`, `@starting-style`.
 - Wrap every GSAP animation in `gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', ...)`. The reduced-motion block in `global.css` covers CSS animation.
 - Content must stay readable with JavaScript turned off. GSAP animates in from the final state, so elements never start hidden in the HTML.
