@@ -4,8 +4,12 @@ import Base from '../layouts/Base.astro';
 
 <Base title="Tomas Boda">
   <main>
-    <h1 class="reveal">Hello.</h1>
-    <p class="reveal">Placeholder until the design is ready.</p>
+    <h1 aria-label="Hello there.">
+      {['Hello', 'there.'].map((w) => (
+        <span class="word" aria-hidden="true">{w.split('').map((c) => <span class="ch">{c}</span>)}</span>
+      ))}
+    </h1>
+    <p class="sub">Glad to see you on my page.</p>
   </main>
 </Base>
 
@@ -13,24 +17,71 @@ import Base from '../layouts/Base.astro';
   main {
     min-height: 100dvh;
     display: grid;
-    place-content: center;
-    gap: 1rem;
+    place-content: center start;
+    gap: 1.5rem;
     padding: var(--space);
+    /* The "o" rolls in from off-screen */
+    overflow-x: clip;
   }
 
   h1 {
-    font-size: clamp(3rem, 12vw, 9rem);
-    line-height: 1;
-    letter-spacing: -0.04em;
+    font-size: clamp(3rem, 12vw, 12rem);
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
   }
 
-  p { color: var(--muted); }
+  .word, .ch { display: inline-block; }
+  .word + .word { margin-left: 0.25em; }
+
+  p {
+    font-size: clamp(1.1rem, 2.5vw, 1.75rem);
+    color: var(--muted);
+  }
 </style>
 
 <script>
   import { gsap } from 'gsap';
 
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
-    gsap.from('.reveal', { y: 40, opacity: 0, duration: 0.9, stagger: 0.12, ease: 'power3.out' });
+    const h1 = document.querySelector('h1')!;
+    const [hello, there] = h1.children;
+    const [h, e, l1, l2, o] = [...hello.children] as HTMLElement[];
+    const rest = [...there.children] as HTMLElement[];
+    const dot = rest.pop()!;
+    const roll = () => innerWidth - o.offsetLeft;
+
+    gsap.timeline({ defaults: { duration: 0.7, ease: 'power3.out' } })
+      // H grows up out of the baseline
+      .from(h, { scaleY: 0, transformOrigin: '50% 100%', ease: 'back.out(2)' })
+      // e pops and spins
+      .from(e, { scale: 0, rotate: -120, ease: 'back.out(3)' }, '-=0.45')
+      // first l drops in and bounces, second shoots up
+      .from(l1, { yPercent: -150, opacity: 0, ease: 'bounce.out', duration: 0.9 }, '-=0.45')
+      .from(l2, { yPercent: 150, opacity: 0, ease: 'back.out(2.5)' }, '<0.12')
+      // o rolls in from the right: rotation matches distance / circumference
+      // ponytail: 50% 60% is the o's optical center for system-ui; retune if the font changes
+      .from(o, {
+        x: roll,
+        rotate: () => (roll() / (Math.PI * o.offsetWidth)) * 360,
+        transformOrigin: '50% 60%',
+        ease: 'power2.out',
+        duration: 1.1,
+      }, '-=0.5')
+      // "there" tumbles up letter by letter
+      .from(rest, {
+        yPercent: 120,
+        rotate: (i) => (i % 2 ? 25 : -25),
+        scale: 0.4,
+        opacity: 0,
+        stagger: 0.07,
+        ease: 'back.out(2)',
+      }, '-=0.6')
+      // dot slams down from the top of the screen
+      .from(dot, { y: () => -innerHeight, ease: 'power4.in', duration: 0.4 }, '-=0.2')
+      // impact: dot squashes, heading shakes
+      .to(dot, { scaleX: 1.5, scaleY: 0.55, transformOrigin: '50% 85%', duration: 0.07, yoyo: true, repeat: 1 })
+      .to(h1, { y: 8, duration: 0.05, yoyo: true, repeat: 3, ease: 'none' }, '<')
+      .from('.sub', { y: 20, opacity: 0 }, '<0.15');
   });
 </script>
