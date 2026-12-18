@@ -106,6 +106,19 @@ const sections = [
     &, &:hover { color: var(--bg); }
     box-shadow: 0 5px 0 var(--muted);
   }
+
+  /* Phones: one word per line, keys sit centered under the text */
+  @media (width < 40rem) {
+    .hero { place-content: center stretch; }
+    h1 { font-size: 24vw; }
+    .word { display: block; }
+    .word + .word { margin-left: 0; }
+
+    .keys {
+      position: static;
+      margin-top: 1.5rem;
+    }
+  }
 </style>
 
 <script>
