@@ -1,42 +1,61 @@
 ---
 import Base from '../layouts/Base.astro';
+
+const sections = [
+  ['journey', 'My journey'],
+  ['interests', 'Interests'],
+  ['projects', 'Projects'],
+  ['cv', 'CV'],
+  ['contact', 'Contact'],
+];
 ---
 
 <Base title="Tomas Boda">
   <main>
-    <h1 aria-label="Hello there.">
-      {['Hello', 'there.'].map((w) => (
-        <span class="word" aria-hidden="true">{w.split('').map((c) => <span class="ch">{c}</span>)}</span>
-      ))}
-    </h1>
-    <p class="sub">Glad to see you on my page.</p>
-    <div class="keys">
-      <button class="key space" type="button" data-key=" " aria-keyshortcuts="Space">I have time</button>
-      <button class="key enter" type="button" data-key="Enter" aria-keyshortcuts="Enter">
-        Straight to the point <span aria-hidden="true">↵</span>
-      </button>
-    </div>
+    <section class="hero">
+      <h1 aria-label="Hello there.">
+        {['Hello', 'there.'].map((w) => (
+          <span class="word" aria-hidden="true">{w.split('').map((c) => <span class="ch">{c}</span>)}</span>
+        ))}
+      </h1>
+      <p class="sub">Glad to see you on my page.</p>
+      <div class="keys">
+        <a class="key space" href="#journey" data-key=" " aria-keyshortcuts="Space">I have time</a>
+        <a class="key enter" href="#cv" data-key="Enter" aria-keyshortcuts="Enter">
+          Straight to the point <span aria-hidden="true">↵</span>
+        </a>
+      </div>
+    </section>
+    {sections.map(([id, title]) => (
+      <section id={id}>
+        <h2>{title}</h2>
+      </section>
+    ))}
   </main>
 </Base>
 
 <style>
-  main {
-    position: relative;
+  section {
     min-height: 100dvh;
+    padding: var(--space);
+  }
+
+  .hero {
+    position: relative;
     display: grid;
     place-content: center start;
     gap: 1.5rem;
-    padding: var(--space);
     /* The "o" rolls in from off-screen */
     overflow-x: clip;
   }
 
-  h1 {
+  h1, h2 {
     font-size: clamp(3rem, 12vw, 12rem);
     line-height: 0.9;
     letter-spacing: -0.05em;
-    white-space: nowrap;
   }
+
+  h1 { white-space: nowrap; }
 
   .word, .ch { display: inline-block; }
   .word + .word { margin-left: 0.25em; }
@@ -58,9 +77,9 @@ import Base from '../layouts/Base.astro';
 
   /* Keycaps: the bottom shadow is the key's depth, pressing removes it */
   .key {
-    font: inherit;
     font-size: 1rem;
     color: inherit;
+    text-decoration: none;
     background: none;
     padding: 0.9em 1.2em;
     border: 1.5px solid var(--fg);
@@ -68,6 +87,8 @@ import Base from '../layouts/Base.astro';
     box-shadow: 0 5px 0 var(--fg);
     cursor: pointer;
     transition: translate 0.08s, box-shadow 0.08s;
+
+    &:hover { color: inherit; }
 
     &:active, &.down {
       translate: 0 5px;
@@ -82,13 +103,16 @@ import Base from '../layouts/Base.astro';
 
   .enter {
     background: var(--fg);
-    color: var(--bg);
+    &, &:hover { color: var(--bg); }
     box-shadow: 0 5px 0 var(--muted);
   }
 </style>
 
 <script>
   import { gsap } from 'gsap';
+  import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
+
+  gsap.registerPlugin(ScrollToPlugin);
 
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
     const h1 = document.querySelector('h1')!;
@@ -133,10 +157,27 @@ import Base from '../layouts/Base.astro';
       .from('.keys', { y: 20, opacity: 0 }, '<0.1');
   });
 
+  // In-page links glide slower than native smooth scroll allows. Reduced motion
+  // and no JS fall back to the plain anchor jump.
+  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+      const target = link && document.querySelector(link.hash);
+      if (!target) return;
+      e.preventDefault();
+      history.pushState(null, '', link.hash);
+      gsap.to(window, { scrollTo: target, duration: 1.6, ease: 'power3.inOut' });
+    };
+    addEventListener('click', onClick);
+    return () => removeEventListener('click', onClick);
+  });
+
   // Space and Return press the matching key: it goes down on keydown and fires on release.
-  // Skipped while focus is on a control, where those keys already do something.
-  function keyFor(e: KeyboardEvent): HTMLButtonElement | null {
+  // Skipped while focus is on a control, where those keys already do something,
+  // and once the hero is scrolled away, so Space scrolls the page as usual.
+  function keyFor(e: KeyboardEvent): HTMLElement | null {
     if (e.metaKey || e.ctrlKey || e.altKey) return null;
+    if (scrollY > innerHeight / 2) return null;
     if ((e.target as Element).closest('button, a, input, textarea, select, [contenteditable]')) return null;
     return document.querySelector(`.key[data-key="${CSS.escape(e.key)}"]`);
   }
