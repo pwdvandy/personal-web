@@ -22,7 +22,7 @@ Tomas Boda's personal portfolio with a CV page. The design goals are clean layou
 - Wrap every GSAP animation in `gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', ...)`. The reduced-motion block in `global.css` covers CSS animation.
 - Content must stay readable with JavaScript turned off. GSAP animates in from the final state, so elements never start hidden in the HTML.
 - Don't add dependencies for things a few lines of code can do.
-- Commit messages follow Conventional Commits: `feat:`, `fix:`, `style:`, `refactor:`, `docs:`, `chore:`. Lowercase, imperative, no trailing period.
+- Commit messages follow Conventional Commits: `feat:`, `fix:`, `style:`, `refactor:`, `docs:`, `chore:`. Lowercase, imperative, no trailing period. No `Co-Authored-By` or other attribution trailers.
 
 ## Commands
 
