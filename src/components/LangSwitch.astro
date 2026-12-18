@@ -1,0 +1,59 @@
+---
+// Two small keycaps; the current language stays pressed in.
+// Plain links, so switching is a page load and the hero animation plays again.
+interface Props {
+  lang: 'en' | 'sk';
+  path: string; // current path without the /sk prefix
+}
+
+const { lang, path } = Astro.props;
+---
+
+<nav class="lang" aria-label={lang === 'sk' ? 'Jazyk' : 'Language'}>
+  {(['en', 'sk'] as const).map((code) => (
+    <a href={code === 'sk' ? '/sk' + path : path} hreflang={code} lang={code} aria-current={code === lang ? 'page' : undefined}>
+      {code.toUpperCase()}
+    </a>
+  ))}
+</nav>
+
+<style>
+  /* Mirrors the lamp's inset on the right; scrolls away with the hero */
+  .lang {
+    position: absolute;
+    top: clamp(1rem, 3vw, 2rem);
+    left: clamp(1.5rem, 6vw, 4rem);
+    z-index: 10;
+    display: flex;
+    gap: 0.4rem;
+    /* Stays put while the rest of the page cross-fades */
+    view-transition-name: lang;
+  }
+
+  a {
+    min-width: 2.6em;
+    padding: 0.35em 0.55em;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-align: center;
+    text-decoration: none;
+    background: var(--bg);
+    border: 1.5px solid var(--fg);
+    border-radius: 0.45rem;
+    box-shadow: 0 3px 0 var(--fg);
+    transition: translate 0.08s, box-shadow 0.08s;
+
+    &:hover { color: inherit; }
+
+    &:active, &[aria-current] {
+      translate: 0 3px;
+      box-shadow: 0 0 0 var(--fg);
+    }
+
+    &[aria-current] {
+      background: var(--fg);
+      color: var(--bg);
+    }
+  }
+</style>

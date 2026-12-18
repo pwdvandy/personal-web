@@ -1,34 +1,52 @@
 ---
 import Base from '../layouts/Base.astro';
 
-const sections = [
-  ['journey', 'My journey'],
-  ['interests', 'Interests'],
-  ['projects', 'Projects'],
-  ['cv', 'CV'],
-  ['contact', 'Contact'],
-];
+// / is English, /sk/ is Slovak
+export function getStaticPaths() {
+  return [{ params: { lang: undefined } }, { params: { lang: 'sk' } }];
+}
+
+// The hero animation expects two words, the second ending in a dot
+const copy = {
+  en: {
+    greeting: ['Hello', 'there.'],
+    sub: 'Glad to see you on my page.',
+    time: 'I have time',
+    point: 'Straight to the point',
+    sections: ['My journey', 'Interests', 'Projects', 'CV', 'Contact'],
+  },
+  sk: {
+    greeting: ['Zdravím', 'ťa.'],
+    sub: 'Rád ťa vidím na mojej stránke.',
+    time: 'Mám čas',
+    point: 'Rovno k veci',
+    sections: ['Moja cesta', 'Záujmy', 'Projekty', 'Životopis', 'Kontakt'],
+  },
+};
+
+const t = copy[Astro.params.lang === 'sk' ? 'sk' : 'en'];
+const ids = ['journey', 'interests', 'projects', 'cv', 'contact'];
 ---
 
 <Base title="Tomas Boda">
   <main>
     <section class="hero">
-      <h1 aria-label="Hello there.">
-        {['Hello', 'there.'].map((w) => (
+      <h1 aria-label={t.greeting.join(' ')}>
+        {t.greeting.map((w) => (
           <span class="word" aria-hidden="true">{w.split('').map((c) => <span class="ch">{c}</span>)}</span>
         ))}
       </h1>
-      <p class="sub">Glad to see you on my page.</p>
+      <p class="sub">{t.sub}</p>
       <div class="keys">
-        <a class="key space" href="#journey" data-key=" " aria-keyshortcuts="Space">I have time</a>
+        <a class="key space" href="#journey" data-key=" " aria-keyshortcuts="Space">{t.time}</a>
         <a class="key enter" href="#cv" data-key="Enter" aria-keyshortcuts="Enter">
-          Straight to the point <span aria-hidden="true">↵</span>
+          {t.point} <span aria-hidden="true">↵</span>
         </a>
       </div>
     </section>
-    {sections.map(([id, title]) => (
+    {ids.map((id, i) => (
       <section id={id}>
-        <h2>{title}</h2>
+        <h2>{t.sections[i]}</h2>
       </section>
     ))}
   </main>
@@ -130,20 +148,23 @@ const sections = [
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
     const h1 = document.querySelector('h1')!;
     const [hello, there] = h1.children;
-    const [h, e, l1, l2, o] = [...hello.children] as HTMLElement[];
+    const [h, e, ...mid] = [...hello.children] as HTMLElement[];
+    const o = mid.pop()!;
+    const drops = mid.filter((_, i) => i % 2 === 0);
+    const shoots = mid.filter((_, i) => i % 2 === 1);
     const rest = [...there.children] as HTMLElement[];
     const dot = rest.pop()!;
     const roll = () => innerWidth - o.offsetLeft;
 
     gsap.timeline({ defaults: { duration: 0.7, ease: 'power3.out' } })
-      // H grows up out of the baseline
+      // first letter grows up out of the baseline
       .from(h, { scaleY: 0, transformOrigin: '50% 100%', ease: 'back.out(2)' })
-      // e pops and spins
+      // second pops and spins
       .from(e, { scale: 0, rotate: -120, ease: 'back.out(3)' }, '-=0.45')
-      // first l drops in and bounces, second shoots up
-      .from(l1, { yPercent: -150, opacity: 0, ease: 'bounce.out', duration: 0.9 }, '-=0.45')
-      .from(l2, { yPercent: 150, opacity: 0, ease: 'back.out(2.5)' }, '<0.12')
-      // o rolls in from the right: rotation matches distance / circumference
+      // middle letters: every other one drops in and bounces, the rest shoot up
+      .from(drops, { yPercent: -150, opacity: 0, ease: 'bounce.out', duration: 0.9, stagger: 0.24 }, '-=0.45')
+      .from(shoots, { yPercent: 150, opacity: 0, ease: 'back.out(2.5)', stagger: 0.24 }, '<0.12')
+      // last rolls in from the right: rotation matches distance / circumference
       // ponytail: 50% 60% is the o's optical center for system-ui; retune if the font changes
       .from(o, {
         x: roll,
