@@ -202,8 +202,9 @@ function letters(text: string) {
 <script>
   import { gsap } from 'gsap';
   import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-  gsap.registerPlugin(ScrollToPlugin);
+  gsap.registerPlugin(ScrollToPlugin, ScrollTrigger);
 
   // Each letter sits in its own box for the animations, which drops the font's
   // kerning. Measure every letter pair as plain text to restore it, and keep
@@ -321,6 +322,19 @@ function letters(text: string) {
       .to(h1, { y: 8, duration: 0.05, yoyo: true, repeat: 3, ease: 'none' }, '<')
       .from('.sub', { y: 20, opacity: 0 }, '<0.15')
       .from('.keys', { y: 20, opacity: 0 }, '<0.1');
+  });
+
+  // The journey intro rises in once "My journey" has rolled in. The CSS roll
+  // finishes as the section reaches the top of the screen, so that's the cue.
+  // Scrolling back up hides it again, as the title rolls back out.
+  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    gsap.from('#journey > p', {
+      y: 20,
+      opacity: 0,
+      duration: 0.7,
+      ease: 'power3.out',
+      scrollTrigger: { trigger: '#journey', start: 'top 2%', toggleActions: 'play none none reverse' },
+    });
   });
 
   // In-page links glide slower than native smooth scroll allows. Reduced motion

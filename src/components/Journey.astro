@@ -259,8 +259,10 @@ const stops = items.map((item, i) => {
   // The traveler drives the animation. As it rolls along, the road draws in
   // behind it (a widening clip, since the road only ever runs one way). It
   // slows into each stop, the card pops out of the dot, then it rolls on.
-  // Wide screens play it once on arrival. The tall vertical road follows the
-  // scroll instead.
+  // It waits for the section to reach the top of the screen, the same cue the
+  // page uses for the subtitle, so it comes in after title and subtitle. Wide
+  // screens then play it once, a beat after the subtitle. The tall vertical
+  // road follows the scroll from there instead.
   gsap.registerPlugin(ScrollTrigger);
   gsap.matchMedia().add(
     { motion: '(prefers-reduced-motion: no-preference)', vertical: '(width < 64rem)' },
@@ -290,10 +292,12 @@ const stops = items.map((item, i) => {
       };
       move();
 
+      const section = track.closest('section')!;
       const tl = gsap.timeline({
+        delay: vertical ? 0 : 0.5,
         scrollTrigger: vertical
-          ? { trigger: track, start: 'top 80%', end: 'bottom 60%', scrub: 0.5 }
-          : { trigger: track, start: 'top 70%', once: true },
+          ? { trigger: section, start: 'top 2%', endTrigger: track, end: 'bottom 60%', scrub: 0.5 }
+          : { trigger: section, start: 'top 2%', once: true },
       });
       tl.to(traveler, { autoAlpha: 1, duration: 0.3 }, 0);
       for (const stop of track.querySelectorAll<HTMLElement>('.stop')) {
