@@ -1,0 +1,315 @@
+---
+interface Item { when: string; title: string; text: string; more: string }
+interface Props { items: Item[] }
+
+const { items } = Astro.props;
+
+// A road: straight at both ends, winding in the middle. t runs 0 to 1 along it.
+// The bends peak at FIRST..LAST, one per item, alternating sides, and the
+// envelope flattens the wave out to a straight line before and after them.
+const W = 1600, H = 300, BEND = 100, FIRST = 0.25, LAST = 0.75;
+const legs = Math.max(1, items.length - 1);
+const gap = (LAST - FIRST) / legs;
+const smooth = (x: number) => (x = Math.min(1, Math.max(0, x)), x * x * (3 - 2 * x));
+const envelope = (t: number) => smooth((t - 0.08) / 0.17) * smooth((0.92 - t) / 0.17);
+const y = (t: number) => H / 2 - BEND * envelope(t) * Math.cos((Math.PI * (t - FIRST)) / gap);
+const d = 'M' + Array.from({ length: 401 }, (_, i) => `${(i / 400) * W} ${y(i / 400).toFixed(1)}`).join('L');
+
+// Narrow screens run the road top to bottom: the same drawing with x and y
+// swapped, stretched down a thin column.
+const roads = [
+  { dir: 'h', viewBox: `0 0 ${W} ${H}`, transform: undefined, fit: undefined },
+  { dir: 'v', viewBox: `0 0 ${H} ${W}`, transform: 'matrix(0 1 1 0 0 0)', fit: 'none' },
+];
+
+// A dot on each bend: --t is how far along the road, --u how far across it
+const stops = items.map((item, i) => {
+  const t = FIRST + i * gap;
+  return { ...item, t, u: y(t) / H };
+});
+---
+
+<div class="scroller">
+  {/* data-road: where the road sits across its width, sampled along it, for the traveler */}
+  <ol
+    class="track"
+    style={`--ratio: ${W / H}; --steps: ${legs}`}
+    data-road={JSON.stringify(Array.from({ length: 201 }, (_, i) => +(y(i / 200) / H).toFixed(4)))}
+  >
+    {roads.map(({ dir, viewBox, transform, fit }) => (
+      <svg class={dir} viewBox={viewBox} preserveAspectRatio={fit} aria-hidden="true">
+        <defs>
+          {/* The road fades in and out on its straight ends */}
+          <linearGradient id={`journey-fade-${dir}`} gradientUnits="userSpaceOnUse" x2={W}>
+            <stop offset="0.02" stop-color="#fff" stop-opacity="0" />
+            <stop offset="0.18" stop-color="#fff" />
+            <stop offset="0.82" stop-color="#fff" />
+            <stop offset="0.98" stop-color="#fff" stop-opacity="0" />
+          </linearGradient>
+          <mask id={`journey-fade-mask-${dir}`}><rect x="-200" y="-200" width={W + 400} height={H + 400} fill={`url(#journey-fade-${dir})`} /></mask>
+        </defs>
+        <g transform={transform} mask={`url(#journey-fade-mask-${dir})`}>
+          <path d={d} class="road" />
+          <path d={d} class="lane" />
+        </g>
+      </svg>
+    ))}
+
+    {stops.map((s, i) => (
+      <li class:list={['stop', { up: s.u < 0.5 }]} style={`--t: ${s.t}; --u: ${s.u}; --i: ${i}`}>
+        {/* tabindex lets keyboard and touch users expand it too */}
+        <div class="card" tabindex="0">
+          <span class="when">{s.when}</span>
+          <h3 class="title">{s.title}</h3>
+          <p class="text">{s.text}</p>
+          <div class="more"><p>{s.more}</p></div>
+        </div>
+      </li>
+    ))}
+
+    {/* Decoration only: hidden unless the script drives it */}
+    <li class="traveler" style="--t: 0; --u: 0.5" aria-hidden="true"></li>
+  </ol>
+</div>
+
+<style>
+  .scroller {
+    --card: 14rem;
+    /* Bleed to the screen edges, with room above and below for the cards */
+    margin-inline: calc(-1 * var(--space));
+    padding-block: 9rem;
+    align-self: center;
+  }
+
+  .track {
+    position: relative;
+    aspect-ratio: var(--ratio);
+    list-style: none;
+    padding: 0;
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+  }
+
+  .v { display: none; }
+
+  path { vector-effect: non-scaling-stroke; }
+
+  .road { stroke-width: 14px; }
+
+  /* Dashed center line, like road markings */
+  .lane {
+    stroke: var(--bg);
+    stroke-width: 2px;
+    stroke-linecap: butt;
+    stroke-dasharray: 10 10;
+  }
+
+  .stop, .traveler {
+    position: absolute;
+    left: calc(var(--t) * 100%);
+    top: calc(var(--u) * 100%);
+  }
+
+  /* A ball that rolls along the tip of the road as it draws. The light spot
+     shows it turning. */
+  .traveler {
+    width: 1.4rem;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 25%, var(--bg) 0 15%, var(--fg) 18%);
+    border: 2px solid var(--bg);
+    visibility: hidden;
+  }
+
+  /* The dot: a bullseye sitting on the road */
+  .stop::before {
+    content: '';
+    position: absolute;
+    translate: -50% -50%;
+    width: 1.75rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(var(--fg) 30%, var(--bg) 33%);
+    border: 3px solid var(--fg);
+    transition: scale 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+
+  .card {
+    position: absolute;
+    width: var(--card);
+    translate: -50% 1.5rem;
+    display: grid;
+    gap: 0.25rem;
+    padding: 1rem 1.2rem;
+    background: var(--bg);
+    border: 1.5px solid var(--fg);
+    border-radius: 0.8rem;
+    outline: none;
+    /* Pinned on a little crooked, alternating, like notes on a board */
+    rotate: -2deg;
+    transition: box-shadow 0.15s, rotate 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+
+  .stop:nth-of-type(even) .card { rotate: 2deg; }
+
+  .up .card { translate: -50% calc(-100% - 1.5rem); }
+
+  /* Phones and small tablets: the road runs down a column on the left and every
+     card sits to its right, centered on its dot. */
+  @media (width < 64rem) {
+    .scroller {
+      --road: 4.5rem;
+      margin-inline: 0;
+      padding-block: 0;
+    }
+
+    .track {
+      aspect-ratio: auto;
+      height: calc(var(--steps) * 18rem);
+    }
+
+    .h { display: none; }
+    .v { display: block; width: var(--road); }
+    .road { stroke-width: 11px; }
+
+    .stop {
+      inset: calc(var(--t) * 100%) 0 auto;
+      /* The pop-in scales from the dot */
+      transform-origin: calc(var(--u) * var(--road)) 0;
+    }
+
+    .stop::before { left: calc(var(--u) * var(--road)); }
+
+    .traveler {
+      left: calc(var(--u) * var(--road));
+      top: calc(var(--t) * 100%);
+    }
+
+    .card, .up .card {
+      left: calc(var(--road) + 1rem);
+      right: 0;
+      width: auto;
+      translate: 0 -50%;
+    }
+  }
+
+  /* Hover or focus lifts the card and unfolds the longer text. Cards above the
+     line are anchored at the bottom, so they grow away from it. */
+  .stop:is(:hover, :focus-within) {
+    z-index: 1;
+    &::before { scale: 1.3; }
+    .card { box-shadow: 0 5px 0 var(--fg); rotate: 0deg; }
+    .more { grid-template-rows: 1fr; }
+  }
+
+  .more {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    p {
+      min-height: 0;
+      overflow: hidden;
+      padding-top: 0.25rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .card {
+      animation: float 4s ease-in-out infinite alternate;
+      animation-delay: calc(var(--i) * -1.3s);
+    }
+
+    /* The markings roll forward, as if you're driving down it */
+    .lane { animation: drive 0.8s linear infinite; }
+  }
+
+  @keyframes float { to { transform: translateY(-0.5rem); } }
+  @keyframes drive { to { stroke-dashoffset: -20; } }
+
+  .when {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .title {
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+
+  .text { color: var(--muted); }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+  const track = document.querySelector('.track')!;
+
+  // The traveler drives the animation. As it rolls along, the road draws in
+  // behind it (a widening clip, since the road only ever runs one way). It
+  // slows into each stop, the card pops out of the dot, then it rolls on.
+  // Wide screens play it once on arrival. The tall vertical road follows the
+  // scroll instead.
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.matchMedia().add(
+    { motion: '(prefers-reduced-motion: no-preference)', vertical: '(width < 64rem)' },
+    ({ conditions }) => {
+      const { motion, vertical } = conditions!;
+      if (!motion) return;
+      const DRAW = 2.2; // seconds for the whole road, not counting stops
+      const svg = track.querySelector<SVGElement>(vertical ? '.v' : '.h')!;
+      const traveler = track.querySelector<HTMLElement>('.traveler')!;
+      const road: number[] = JSON.parse(track.dataset.road!);
+      const across = (p: number) => {
+        const i = p * (road.length - 1), j = Math.min(Math.floor(i), road.length - 2);
+        return road[j] + (road[j + 1] - road[j]) * (i - j);
+      };
+
+      const ride = { p: 0 };
+      const move = () => {
+        const { p } = ride;
+        svg.style.clipPath = vertical
+          ? `inset(0% -50% ${(1 - p) * 100}% -50%)`
+          : `inset(-20% ${(1 - p) * 100}% -20% 0%)`;
+        traveler.style.setProperty('--t', String(p));
+        traveler.style.setProperty('--u', String(across(p)));
+        // Roll: turns = distance / circumference
+        const distance = p * (vertical ? track.offsetHeight : track.offsetWidth);
+        traveler.style.rotate = `${(distance / (Math.PI * traveler.offsetWidth)) * 360}deg`;
+      };
+      move();
+
+      const tl = gsap.timeline({
+        scrollTrigger: vertical
+          ? { trigger: track, start: 'top 80%', end: 'bottom 60%', scrub: 0.5 }
+          : { trigger: track, start: 'top 70%', once: true },
+      });
+      tl.to(traveler, { autoAlpha: 1, duration: 0.3 }, 0);
+      for (const stop of track.querySelectorAll<HTMLElement>('.stop')) {
+        const t = parseFloat(stop.style.getPropertyValue('--t'));
+        tl.to(ride, { p: t, duration: (t - ride.p) * DRAW, ease: 'power1.inOut', onUpdate: move }, '>-0.3');
+        ride.p = t; // the next leg starts here
+        // .stop's transform origin sits on the dot, so it scales out from there
+        tl.from(stop, { scale: 0, duration: 0.5, ease: 'back.out(2)', clearProps: 'transform' }, '>-0.1');
+      }
+      tl.to(ride, { p: 1, duration: (1 - ride.p) * DRAW, ease: 'power1.in', onUpdate: move }, '>-0.3');
+      tl.to(traveler, { autoAlpha: 0, duration: 0.4 }, '>-0.4');
+      ride.p = 0;
+
+      return () => {
+        svg.style.clipPath = '';
+      };
+    },
+  );
+</script>
