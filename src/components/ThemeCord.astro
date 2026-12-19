@@ -240,6 +240,15 @@ const { label } = Astro.props as { label: string };
     setTimeout(() => { target = LEN; toggle(); }, 140);
   }
 
+  // The hero's dot slam jolts the chain: knock the ball left (away from the
+  // screen edge) and a bit up. Bigger numbers swing it wider.
+  addEventListener('slam', () => {
+    if (reduce.matches || pinned) return;
+    end.px = end.x + 9;
+    end.py = end.y + 4;
+    wake();
+  });
+
   let drag: { x: number; y: number; ex: number; ey: number; extra: number } | null = null;
 
   lamp.addEventListener('pointerdown', (e) => {
