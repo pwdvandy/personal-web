@@ -2,9 +2,9 @@
 const { label } = Astro.props as { label: string };
 ---
 
-<!-- The button is a static hit box; the rope is simulated and drawn inside it.
-     Markup holds a straight resting chain so it renders without JS. -->
-<!-- tabindex: Safari leaves buttons out of the Tab order by default -->
+{/* The button is a static hit box; the rope is simulated and drawn inside it.
+    Markup holds a straight resting chain so it renders without JS.
+    tabindex: Safari leaves buttons out of the Tab order by default. */}
 <button class="lamp" type="button" tabindex="0" aria-label={label} aria-pressed="false">
   <svg class="rope" aria-hidden="true">
     <polyline class="link" points="0,96 0,0" />

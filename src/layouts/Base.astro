@@ -24,7 +24,7 @@ const path = Astro.url.pathname.replace(sk, '/');
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
     <title>{title}</title>
-    <!-- Runs before paint so a saved theme never flashes the wrong one -->
+    {/* Runs before paint so a saved theme never flashes the wrong one */}
     <script is:inline>
       try {
         const t = localStorage.getItem('theme');
