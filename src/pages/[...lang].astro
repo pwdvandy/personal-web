@@ -93,7 +93,8 @@ function letters(text: string) {
 
   /* The hero heading rolls off to the right as you scroll away, and "My journey"
      rolls in from the left. Uses translate/rotate, so GSAP's transform on the
-     hero letters stacks on top instead of fighting it. */
+     hero letters stacks on top instead of fighting it (see the script for the
+     one catch). */
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
       section { view-timeline: --section; }
@@ -254,6 +255,15 @@ function letters(text: string) {
     const rest = [...there.children] as HTMLElement[];
     const dot = rest.pop()!;
     const roll = () => innerWidth - o.offsetLeft;
+
+    // GSAP folds an element's CSS translate/rotate into its own transform the
+    // first time it reads it, which for a tween is when it starts. Landing
+    // mid-page (/#journey) has the CSS roll-out applied by then, so the offset
+    // sticks. Read the letters now, with the roll switched off.
+    const chars = [...h1.querySelectorAll<HTMLElement>('.ch')];
+    chars.forEach((c) => (c.style.animation = 'none'));
+    gsap.set(chars, { x: 0 });
+    chars.forEach((c) => (c.style.animation = ''));
 
     gsap.timeline({ defaults: { duration: 0.7, ease: 'power3.out' } })
       // first letter grows up out of the baseline
