@@ -55,11 +55,6 @@ const letters = words.map((w) => [...w].map((c) => ({ c, d: `${((n - 1 - i++) / 
 
   @keyframes roll-in { from { translate: -100vw; rotate: -3turn; } }
   @keyframes roll-out { to { translate: 100vw; rotate: 3turn; } }
-
-  /* Phones: one word per line */
-  @media (width < 40rem) {
-    .word { display: block; }
-  }
 </style>
 
 <script>

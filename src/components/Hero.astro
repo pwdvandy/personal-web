@@ -57,6 +57,7 @@ const { greeting, sub, time, point } = Astro.props;
   @media (width < 40rem) {
     .hero { place-content: center stretch; }
     .hero :global(h1) { font-size: 24vw; }
+    .hero :global(h1 .word) { display: block; }
 
     .keys {
       position: static;
