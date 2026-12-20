@@ -300,10 +300,10 @@ const blips = rings.map((slugs, ring) =>
     /* Out from the center, inner ring first. The script arms it (icons wait
        in the center) and lets it run the first time the toolbox comes into
        view. Without JS nothing waits. */
-    .armed :is(li, .me) {
+    .armed :is(.radar li, .me) {
       animation: from-center 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay, 0s) both paused;
     }
-    .armed li { --delay: calc(0.15s + var(--ring) * 0.15s + var(--i) * 0.04s); }
+    .armed .radar li { --delay: calc(0.15s + var(--ring) * 0.15s + var(--i) * 0.04s); }
 
     /* The card rises in with the icons, then its keys drop in one by one */
     .armed .card { animation: card-in 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s both paused; }
@@ -311,7 +311,7 @@ const blips = rings.map((slugs, ring) =>
       animation: rise 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) calc(0.7s + var(--k) * 0.07s) both paused;
     }
 
-    .seen :is(li, .me, .card),
+    .seen :is(.radar li, .me, .card),
     .seen .filters :global(.key) { animation-play-state: running; }
   }
 
@@ -330,10 +330,17 @@ const blips = rings.map((slugs, ring) =>
 </style>
 
 <script>
-  // Pop the icons and the card in the first time the toolbox shows up
+  // Pop the icons and the card in the first time the toolbox shows up. Once
+  // the last icon lands the entrance classes come off, so nothing can replay
+  // it (Safari restarts it when a filter restyles the icons).
   const box = document.querySelector<HTMLElement>('.toolbox')!;
   if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
     box.classList.add('armed');
+    const radar = box.querySelector('.radar')!;
+    let left = radar.querySelectorAll('li, .me').length;
+    radar.addEventListener('animationend', (e) => {
+      if (e.animationName === 'from-center' && !--left) box.classList.remove('armed', 'seen');
+    });
     new IntersectionObserver(([entry], observer) => {
       if (!entry.isIntersecting) return;
       box.classList.add('seen');
