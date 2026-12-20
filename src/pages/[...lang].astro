@@ -118,17 +118,22 @@ const ids = ['journey', 'stack', 'interests', 'projects', 'cv', 'contact'];
   }
 
   /* Toolbox: title, subtitle and radar centered as a block, the subtitle close
-     under the title and a clear gap before the radar. The bottom padding is
-     smaller: the radar's round edge already leaves space under it, and the
-     next section adds its own on top. */
+     under the title. Narrow screens stack the card and radar under it and keep
+     the plain section padding: the journey's vertical road already fades out
+     into space above. Wide screens get roomier padding and a clear gap before
+     the radar; the bottom is smaller there since the radar's round edge
+     already leaves space under it. */
   #stack {
-    --block: clamp(4rem, 10vh, 7rem);
     display: grid;
     align-content: center;
     gap: 1.5rem;
-    padding-block: var(--block) calc(var(--block) - 2.5rem);
 
-    & > :global(.toolbox) { margin-top: clamp(1rem, 4vh, 3rem); }
+    @media (width >= 64rem) {
+      --block: clamp(4rem, 10vh, 7rem);
+      padding-block: var(--block) calc(var(--block) - 2.5rem);
+
+      & > :global(.toolbox) { margin-top: clamp(1rem, 4vh, 3rem); }
+    }
   }
 
   p {
