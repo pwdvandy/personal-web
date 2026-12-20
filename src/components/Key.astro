@@ -3,7 +3,8 @@ import type { HTMLAttributes } from 'astro/types';
 
 // A keycap. With a shortcut it also answers to that key on the keyboard: it goes
 // down on keydown and fires on release. A link with href, a button without.
-// aria-current keeps it held down and lit, like a key that's switched on.
+// aria-current or aria-pressed="true" keeps it held down and lit, like a key
+// that's switched on.
 // Size it from outside with --pad, --radius and --depth.
 interface Props extends Omit<HTMLAttributes<'a'>, 'type'> {
   shortcut?: string; // KeyboardEvent.key, e.g. ' ', 'Enter', 'Escape'
@@ -55,14 +56,14 @@ const Tag = href ? 'a' : 'button';
     transition: translate 0.08s, box-shadow 0.08s;
   }
 
-  .dark .cap, [aria-current] .cap {
+  .dark .cap, :is([aria-current], [aria-pressed='true']) .cap {
     color: var(--bg);
     background: var(--fg);
   }
 
   .dark .cap { box-shadow: 0 var(--depth, 5px) 0 var(--muted); }
 
-  .key:is(:active, .down, [aria-current]) .cap {
+  .key:is(:active, .down, [aria-current], [aria-pressed='true']) .cap {
     translate: 0 var(--depth, 5px);
     box-shadow: none;
   }

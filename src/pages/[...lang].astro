@@ -5,6 +5,7 @@ import Contact from '../components/Contact.astro';
 import Key from '../components/Key.astro';
 import Hero from '../components/Hero.astro';
 import SplitHeading from '../components/SplitHeading.astro';
+import TechRadar from '../components/TechRadar.astro';
 
 // / is English, /sk/ is Slovak
 export function getStaticPaths() {
@@ -17,8 +18,20 @@ const copy = {
     sub: 'Glad to see you on my page.',
     time: 'I have time',
     point: 'Straight to the point',
-    sections: ['My journey', 'Interests', 'Projects', 'CV', 'Contact'],
+    sections: ['My journey', 'My toolbox', 'Interests', 'Projects', 'CV', 'Contact'],
     journeyIntro: "Where I've been so far.",
+    stackIntro: "Technologies I've worked with or run into along the way.",
+    radar: {
+      label: 'Tools and tech I work with',
+      intro: { title: 'Pick a key', text: 'Press 1 to 5, or click a key, to see what I use where.' },
+      groups: [
+        { title: 'Frontend', text: 'Where I spend most of my time: interfaces that load fast and animation that has a reason to be there.' },
+        { title: 'Backend', text: 'APIs, databases and deploys. Enough to ship a product on my own.' },
+        { title: 'Mobile', text: 'Native iOS apps in Swift and SwiftUI.' },
+        { title: 'AI', text: 'Pair programmers and research help. They make me faster, and I still read every line they write.' },
+        { title: 'Tools', text: 'Design, version control, analytics and error tracking. Everything around the code.' },
+      ],
+    },
     back: 'Back to the page',
     cv: 'Short CV summary goes here.',
     contact: { name: 'Name', email: 'Email', message: 'Message', send: 'Send' },
@@ -34,8 +47,20 @@ const copy = {
     sub: 'Rád ťa vidím na mojej stránke.',
     time: 'Mám čas',
     point: 'Rovno k veci',
-    sections: ['Moja cesta', 'Záujmy', 'Projekty', 'Životopis', 'Kontakt'],
+    sections: ['Moja cesta', 'Môj arzenál', 'Záujmy', 'Projekty', 'Životopis', 'Kontakt'],
     journeyIntro: 'Kade som doteraz prešiel.',
+    stackIntro: 'Technológie, s ktorými som pracoval alebo sa s nimi stretol.',
+    radar: {
+      label: 'Nástroje a technológie, s ktorými pracujem',
+      intro: { title: 'Vyber kláves', text: 'Stlač 1 až 5 alebo klikni na kláves a uvidíš, čo kde používam.' },
+      groups: [
+        { title: 'Frontend', text: 'Tu trávim najviac času: rozhrania, ktoré sa rýchlo načítajú, a animácie, ktoré majú dôvod.' },
+        { title: 'Backend', text: 'API, databázy a nasadenie. Dosť na to, aby som produkt dodal sám.' },
+        { title: 'Mobil', text: 'Natívne iOS aplikácie vo Swifte a SwiftUI.' },
+        { title: 'AI', text: 'Parťáci pri programovaní a pri hľadaní informácií. Zrýchľujú ma a každý riadok po nich aj tak čítam.' },
+        { title: 'Nástroje', text: 'Dizajn, správa verzií, analytika a sledovanie chýb. Všetko okolo kódu.' },
+      ],
+    },
     back: 'Späť na stránku',
     cv: 'Sem príde krátky životopis.',
     contact: { name: 'Meno', email: 'E-mail', message: 'Správa', send: 'Odoslať' },
@@ -49,7 +74,7 @@ const copy = {
 };
 
 const t = copy[Astro.params.lang === 'sk' ? 'sk' : 'en'];
-const ids = ['journey', 'interests', 'projects', 'cv', 'contact'];
+const ids = ['journey', 'stack', 'interests', 'projects', 'cv', 'contact'];
 ---
 
 <Base title="Tomas Boda">
@@ -61,6 +86,7 @@ const ids = ['journey', 'interests', 'projects', 'cv', 'contact'];
       <section id={id}>
         <SplitHeading text={t.sections[i]} roll={id === 'journey' ? 'in' : undefined} />
         {id === 'journey' && <><p>{t.journeyIntro}</p><Journey items={t.journey} /></>}
+        {id === 'stack' && <><p>{t.stackIntro}</p><TechRadar {...t.radar} /></>}
         {id === 'cv' && <p>{t.cv}</p>}
         {id === 'contact' && <Contact t={t.contact} />}
       </section>
@@ -89,6 +115,20 @@ const ids = ['journey', 'interests', 'projects', 'cv', 'contact'];
     display: grid;
     grid-template-rows: auto auto 1fr;
     gap: 1.5rem;
+  }
+
+  /* Toolbox: title, subtitle and radar centered as a block, the subtitle close
+     under the title and a clear gap before the radar. The bottom padding is
+     smaller: the radar's round edge already leaves space under it, and the
+     next section adds its own on top. */
+  #stack {
+    --block: clamp(4rem, 10vh, 7rem);
+    display: grid;
+    align-content: center;
+    gap: 1.5rem;
+    padding-block: var(--block) calc(var(--block) - 2.5rem);
+
+    & > :global(.toolbox) { margin-top: clamp(1rem, 4vh, 3rem); }
   }
 
   p {
@@ -157,6 +197,26 @@ const ids = ['journey', 'interests', 'projects', 'cv', 'contact'];
       ease: 'power3.out',
       scrollTrigger: { trigger: '#journey', start: 'top 2%', toggleActions: 'play none none reverse' },
     });
+  });
+
+  // The toolbox title assembles like the hero's: every other letter drops in
+  // and bounces, the rest shoot up and spin, the first time it comes into view.
+  // The subtitle follows.
+  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    const chars = gsap.utils.toArray<HTMLElement>('#stack h2 .ch');
+    gsap.timeline({ scrollTrigger: { trigger: '#stack h2', start: 'top 85%', once: true } })
+      .from(chars.filter((_, i) => i % 2 === 0), { yPercent: -150, opacity: 0, ease: 'bounce.out', duration: 0.9, stagger: 0.12 })
+      .from(chars.filter((_, i) => i % 2 === 1), {
+        yPercent: 150,
+        rotate: (i) => (i % 2 ? 25 : -25),
+        scale: 0.4,
+        opacity: 0,
+        ease: 'back.out(2.5)',
+        duration: 0.7,
+        stagger: 0.12,
+      }, '<0.06')
+      // then the subtitle rises in under it, like the journey's
+      .from('#stack > p', { y: 20, opacity: 0, duration: 0.7, ease: 'power3.out' }, '-=0.4');
   });
 
   // In-page links glide slower than native smooth scroll allows. Reduced motion

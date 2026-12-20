@@ -1,0 +1,365 @@
+---
+import * as si from 'simple-icons';
+import Key from './Key.astro';
+
+// A muted person icon in the middle, tools around it on three faint rings. The
+// rings only lay the icons out, they don't mean anything. They turn slowly, and
+// stop while you hover an icon or a filter key is on. Number keys light up one
+// group (frontend, AI...), dim the rest and switch the card beside the radar to
+// that group's text. Icons pop out from the center the first time the radar
+// comes into view.
+interface Props {
+  label: string;
+  intro: { title: string; text: string }; // the card before any key is on
+  groups: { title: string; text: string }[]; // in the order of GROUPS below
+}
+const { label, intro, groups } = Astro.props;
+
+// Brands simple-icons doesn't carry get their own 24×24 path. ChatGPT is the
+// OpenAI knot, which simple-icons dropped.
+const own = {
+  ChatGPT: 'M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z',
+  SEO: 'M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z',
+};
+
+// Inner ring first. Slugs are simple-icons names.
+const rings = [
+  ['javascript', 'typescript', 'html5', 'css', 'git', 'claude'],
+  ['react', 'nuxt', 'vuedotjs', 'sass', 'astro', 'gsap', 'nodedotjs', 'github', 'figma'],
+  ['swift', 'xcode', 'go', 'docker', 'supabase', 'posthog', 'sentry', 'SEO', 'cloudflare', 'linear', 'framer', 'ChatGPT'],
+];
+
+// What each filter key lights up
+const GROUPS = {
+  frontend: ['javascript', 'typescript', 'html5', 'css', 'react', 'nuxt', 'vuedotjs', 'sass', 'astro', 'gsap'],
+  backend: ['go', 'nodedotjs', 'supabase', 'docker', 'cloudflare'],
+  mobile: ['swift', 'xcode'],
+  ai: ['claude', 'ChatGPT'],
+  tools: ['git', 'github', 'figma', 'posthog', 'sentry', 'SEO', 'linear', 'framer'],
+};
+const groupOf = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, slugs]) => slugs.map((s) => [s, g])));
+
+const icons = Object.fromEntries(Object.values(si).map((i) => [i.slug, i]));
+const nameOf = (slug: string) => icons[slug]?.title ?? slug;
+const RADIUS = [17, 31, 45]; // % of the radar's width, matches the drawn rings
+const TURN = [0, 20, 15]; // degrees, so each ring's icons sit between the ring inside's
+const SPIN = [['90s', 'cw'], ['120s', 'ccw'], ['150s', 'cw']]; // time for one turn, and which way
+
+// Same scatter on every build
+const rnd = (k: number) => { const x = Math.sin(k * 99.13) * 43758.5453; return x - Math.floor(x); };
+
+let n = 0;
+const blips = rings.map((slugs, ring) =>
+  slugs.map((slug, i) => {
+    // Even slots clockwise from 3 o'clock, nudged a little so it doesn't look
+    // like a clock face
+    const a = ((360 / slugs.length) * (i + (rnd(n++) - 0.5) * 0.3) + TURN[ring]) % 360;
+    return {
+      name: nameOf(slug),
+      path: icons[slug]?.path ?? own[slug as keyof typeof own],
+      group: groupOf[slug],
+      style: `--a:${a.toFixed(1)}; --r:${RADIUS[ring]}cqi; --ring:${ring}; --i:${i}`,
+    };
+  }),
+);
+---
+
+<div class="toolbox">
+  <aside class="card">
+    {/* Needs the script, so hidden until it runs */}
+    <div class="filters" hidden>
+      {Object.keys(GROUPS).map((g, i) => (
+        <Key shortcut={String(i + 1)} data-group={g} aria-pressed="false" style={`--k:${i}`}>
+          <span class="num" aria-hidden="true">{i + 1}</span>{groups[i].title}
+        </Key>
+      ))}
+    </div>
+
+    {/* Without JS every panel shows, one after another */}
+    <div aria-live="polite">
+      <div class="panel" data-group="">
+        <h3>{intro.title}</h3>
+        <p>{intro.text}</p>
+      </div>
+      {Object.entries(GROUPS).map(([g, slugs], i) => (
+        <div class="panel" data-group={g}>
+          <h3>{groups[i].title}</h3>
+          <p>{groups[i].text}</p>
+          <ul class="chips">{slugs.map((s) => <li>{nameOf(s)}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </aside>
+
+  <div class="radar" role="group" aria-label={label}>
+    <svg class="rings" viewBox="0 0 100 100" aria-hidden="true">
+      {RADIUS.map((r) => <circle cx="50" cy="50" r={r} />)}
+    </svg>
+
+    <span class="me" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z" /></svg>
+    </span>
+
+    {blips.map((ring, i) => (
+      <ul style={`--spin:${SPIN[i][0]}; --dir:${SPIN[i][1]}`}>
+        {ring.map((b) => (
+          <li style={b.style} data-group={b.group}>
+            <span class="icon" role="img" aria-label={b.name}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={b.path} /></svg>
+            </span>
+          </li>
+        ))}
+      </ul>
+    ))}
+  </div>
+</div>
+
+<style>
+  /* Card on top on narrow screens, beside the radar on wide ones */
+  .toolbox {
+    display: grid;
+    gap: 2.5rem;
+  }
+
+  /* Radar and card side by side as one centered pair, the radar sized to fit
+     the screen under the heading */
+  @media (width >= 64rem) {
+    .toolbox {
+      grid-template-columns: auto 22rem;
+      justify-content: center;
+      align-items: center;
+      column-gap: clamp(2rem, 4vw, 4rem);
+    }
+    .card { grid-column: 2; grid-row: 1; }
+    .toolbox .radar { width: min(62rem, 82dvh); }
+  }
+
+  .card {
+    display: grid;
+    gap: 1.5rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1.5px solid var(--fg);
+    border-radius: 1rem;
+    box-shadow: 0 6px 0 var(--fg);
+
+    & h3 { font-size: 1.75rem; line-height: 1.2; }
+    & p { margin-block: 0.5rem 1.25rem; color: var(--muted); }
+  }
+
+  /* Gap only between panels that show */
+  [aria-live] { display: grid; gap: 2rem; }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+    padding: 0;
+    font-size: 0.85rem;
+  }
+
+  .chips li {
+    padding: 0.15rem 0.7rem;
+    border: 1px solid var(--muted);
+    border-radius: 1rem;
+  }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    /* Smaller keycaps than the hero's */
+    --pad: 0.5em 0.9em;
+    --depth: 4px;
+
+    &[hidden] { display: none; }
+  }
+
+  .num {
+    margin-right: 0.5em;
+    font-size: 0.8em;
+    opacity: 0.5;
+  }
+
+  .radar {
+    position: relative;
+    width: min(100%, 58rem, 85dvh);
+    aspect-ratio: 1;
+    margin-inline: auto;
+    container-type: inline-size;
+
+    /* Rings stop turning while you look at an icon or a filter is on */
+    &:has(.icon:hover, .hit) { --play: paused; }
+  }
+
+  .rings {
+    position: absolute;
+    inset: 0;
+    fill: none;
+    stroke: var(--muted);
+    stroke-dasharray: 2 6;
+    opacity: 0.4;
+
+    & circle { vector-effect: non-scaling-stroke; }
+  }
+
+  .me {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    display: grid;
+    place-items: center;
+    width: clamp(3.5rem, 10cqi, 5rem);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border: 1.5px solid var(--muted);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--muted) 12%, var(--bg));
+    color: var(--muted);
+
+    & svg { width: 50%; fill: currentColor; }
+  }
+
+  .radar ul {
+    position: absolute;
+    inset: 0;
+    list-style: none;
+    padding: 0;
+    /* Only the icons take the pointer, so an outer ring doesn't block an inner one */
+    pointer-events: none;
+  }
+
+  .radar li {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: calc(cos(var(--a) * 1deg) * var(--r) - 50%) calc(sin(var(--a) * 1deg) * var(--r) - 50%);
+  }
+
+  .icon {
+    display: grid;
+    place-items: center;
+    width: clamp(2.5rem, 8.5cqi, 3.75rem);
+    aspect-ratio: 1;
+    border: 1.5px solid var(--fg);
+    border-radius: 50%;
+    background: var(--bg);
+    color: var(--fg);
+    pointer-events: auto;
+    transition: box-shadow 0.2s, opacity 0.3s, scale 0.3s, background-color 0.3s, color 0.3s;
+
+    & svg { width: 52%; fill: currentColor; }
+
+    /* Name under the icon on hover */
+    &::after {
+      content: attr(aria-label);
+      position: absolute;
+      top: calc(100% + 0.6rem);
+      padding: 0.1rem 0.5rem;
+      border-radius: 1rem;
+      background: var(--fg);
+      color: var(--bg);
+      font-size: 0.8rem;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    &:hover {
+      box-shadow: 0 4px 0 var(--fg);
+      &::after { opacity: 1; }
+    }
+  }
+
+  /* A filter key is on: its group lights up and the rest fade. Names stay on
+     hover only, the card lists them, so the lit icons don't crowd each other. */
+  .hit {
+    z-index: 1;
+
+    & .icon {
+      background: var(--fg);
+      color: var(--bg);
+      scale: 1.15;
+    }
+  }
+
+  /* Shrinks the rest well down, so the lit icons and their names have room */
+  .dim .icon {
+    opacity: 0.15;
+    scale: 0.6;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Each ring turns as a whole and its icons turn back by the same amount,
+       so they stay upright */
+    .radar ul { animation: var(--dir) var(--spin) linear infinite var(--play, running); }
+    .icon { animation: var(--dir) var(--spin) linear infinite reverse var(--play, running); }
+
+    /* The card's text rises in each time a key switches it */
+    .panel:not([hidden]) { animation: rise 0.4s ease-out; }
+
+    /* Out from the center, inner ring first. The script arms it (icons wait
+       in the center) and lets it run the first time the toolbox comes into
+       view. Without JS nothing waits. */
+    .armed :is(li, .me) {
+      animation: from-center 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay, 0s) both paused;
+    }
+    .armed li { --delay: calc(0.15s + var(--ring) * 0.15s + var(--i) * 0.04s); }
+
+    /* The card rises in with the icons, then its keys drop in one by one */
+    .armed .card { animation: card-in 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s both paused; }
+    .armed .filters :global(.key) {
+      animation: rise 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) calc(0.7s + var(--k) * 0.07s) both paused;
+    }
+
+    .seen :is(li, .me, .card),
+    .seen .filters :global(.key) { animation-play-state: running; }
+  }
+
+  /* Plain values, no var(): keyframes that read a custom property can keep the
+     browser from running the animation off the main thread */
+  @keyframes cw { to { rotate: 1turn; } }
+  @keyframes ccw { to { rotate: -1turn; } }
+
+  @keyframes rise { from { translate: 0 8px; opacity: 0; } }
+
+  @keyframes card-in { from { translate: 0 3rem; rotate: 2deg; opacity: 0; } }
+
+  @keyframes from-center {
+    from { translate: -50% -50%; scale: 0.2; opacity: 0; }
+  }
+</style>
+
+<script>
+  // Pop the icons and the card in the first time the toolbox shows up
+  const box = document.querySelector<HTMLElement>('.toolbox')!;
+  if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    box.classList.add('armed');
+    new IntersectionObserver(([entry], observer) => {
+      if (!entry.isIntersecting) return;
+      box.classList.add('seen');
+      observer.disconnect();
+    }, { threshold: 0.3 }).observe(box);
+  }
+
+  // Filter keys: one on at a time, pressing it again turns it off
+  const bar = document.querySelector<HTMLElement>('.filters')!;
+  const keys = [...bar.querySelectorAll<HTMLElement>('.key')];
+  const blips = [...document.querySelectorAll<HTMLElement>('.radar li')];
+  const panels = [...document.querySelectorAll<HTMLElement>('.card .panel')];
+  let on: string | undefined;
+  const show = () => panels.forEach((p) => (p.hidden = p.dataset.group !== (on ?? '')));
+  bar.hidden = false;
+  show();
+
+  for (const key of keys) {
+    key.addEventListener('click', () => {
+      on = on === key.dataset.group ? undefined : key.dataset.group;
+      for (const k of keys) k.setAttribute('aria-pressed', String(k.dataset.group === on));
+      for (const b of blips) {
+        b.classList.toggle('hit', !!on && b.dataset.group === on);
+        b.classList.toggle('dim', !!on && b.dataset.group !== on);
+      }
+      show();
+    });
+  }
+</script>
