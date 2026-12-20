@@ -14,7 +14,15 @@ Tomas Boda's personal portfolio with a CV page. The design goals are clean layou
 - `src/layouts/Base.astro` is the HTML shell every page uses. It takes `title` and `description` props.
 - `src/styles/global.css` holds design tokens, the reset and page transitions. Import it only through `Base.astro`.
 - `src/pages/` has one file per route.
-- Component styles go in the component's own `<style>` block. Astro scopes them.
+- `src/components/` has one file per piece of UI. Each file holds that piece's markup, `<style>` and `<script>`.
+- Component styles go in the component's own `<style>` block. Astro scopes them, so a parent's styles don't reach a child's elements. Style a child from outside with `:global()` or the custom properties it reads, like `Key`'s `--pad`.
+
+## Components first
+
+- Build new UI as a component in `src/components/` first, then place it in the page. Don't write it inline in a page and extract it later.
+- A page only picks the copy for the language, lays out sections and wires components together. Behavior that spans several components, like the straight-to-the-point view, can stay in the page.
+- Extract markup into a component once it repeats, or once a page section grows its own styles or script.
+- Components take their copy as props. Keep the `en` and `sk` text in the page, not in components.
 
 ## Rules
 

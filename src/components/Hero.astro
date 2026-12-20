@@ -1,0 +1,126 @@
+---
+import Key from './Key.astro';
+import SplitHeading from './SplitHeading.astro';
+
+// The intro screen: a greeting that assembles itself letter by letter, a line
+// under it and two keys. Space scrolls on to the journey, Return jumps to the CV.
+interface Props {
+  greeting: string; // two words, the second ending in a dot
+  sub: string;
+  time: string;
+  point: string;
+}
+
+const { greeting, sub, time, point } = Astro.props;
+---
+
+<section class="hero">
+  <SplitHeading text={greeting} level="h1" roll="out" />
+  <p class="sub">{sub}</p>
+  <div class="keys">
+    <Key shortcut=" " href="#journey" class="space">{time}</Key>
+    <Key shortcut="Enter" href="#cv" class="enter" dark>{point}{' '}<span aria-hidden="true">↵</span></Key>
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    display: grid;
+    place-content: center start;
+    gap: 1.5rem;
+  }
+
+  .hero :global(h1) { white-space: nowrap; }
+
+  .sub {
+    font-size: clamp(1.1rem, 2.5vw, 1.75rem);
+    color: var(--muted);
+  }
+
+  /* Pinned to the bottom center of the hero */
+  .keys {
+    position: absolute;
+    inset: auto var(--space) var(--space);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .keys :global(.space) {
+    min-width: min(22rem, 100%);
+    text-align: left;
+  }
+
+  /* Phones: one word per line, keys sit centered under the text */
+  @media (width < 40rem) {
+    .hero { place-content: center stretch; }
+    .hero :global(h1) { font-size: 24vw; }
+
+    .keys {
+      position: static;
+      margin-top: 1.5rem;
+    }
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+
+  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    const h1 = document.querySelector('.hero h1')!;
+    const [hello, there] = h1.children;
+    const [h, e, ...mid] = [...hello.children] as HTMLElement[];
+    const o = mid.pop()!;
+    const drops = mid.filter((_, i) => i % 2 === 0);
+    const shoots = mid.filter((_, i) => i % 2 === 1);
+    const rest = [...there.children] as HTMLElement[];
+    const dot = rest.pop()!;
+    const roll = () => innerWidth - o.offsetLeft;
+
+    // GSAP folds an element's CSS translate/rotate into its own transform the
+    // first time it reads it, which for a tween is when it starts. Landing
+    // mid-page (/#journey) has the CSS roll-out applied by then, so the offset
+    // sticks. Read the letters now, with the roll switched off.
+    const chars = [...h1.querySelectorAll<HTMLElement>('.ch')];
+    chars.forEach((c) => (c.style.animation = 'none'));
+    gsap.set(chars, { x: 0 });
+    chars.forEach((c) => (c.style.animation = ''));
+
+    gsap.timeline({ defaults: { duration: 0.7, ease: 'power3.out' } })
+      // first letter grows up out of the baseline
+      .from(h, { scaleY: 0, transformOrigin: '50% 100%', ease: 'back.out(2)' })
+      // second pops and spins
+      .from(e, { scale: 0, rotate: -120, ease: 'back.out(3)' }, '-=0.45')
+      // middle letters: every other one drops in and bounces, the rest shoot up
+      .from(drops, { yPercent: -150, opacity: 0, ease: 'bounce.out', duration: 0.9, stagger: 0.24 }, '-=0.45')
+      .from(shoots, { yPercent: 150, opacity: 0, ease: 'back.out(2.5)', stagger: 0.24 }, '<0.12')
+      // last rolls in from the right: rotation matches distance / circumference
+      // ponytail: 50% 60% is the o's optical center for system-ui; retune if the font changes
+      .from(o, {
+        x: roll,
+        rotate: () => (roll() / (Math.PI * o.offsetWidth)) * 360,
+        transformOrigin: '50% 60%',
+        ease: 'power2.out',
+        duration: 1.1,
+      }, '-=0.5')
+      // "there" tumbles up letter by letter
+      .from(rest, {
+        yPercent: 120,
+        rotate: (i) => (i % 2 ? 25 : -25),
+        scale: 0.4,
+        opacity: 0,
+        stagger: 0.07,
+        ease: 'back.out(2)',
+      }, '-=0.6')
+      // dot slams down from the top of the screen
+      .from(dot, { y: () => -innerHeight, ease: 'power4.in', duration: 0.4 }, '-=0.2')
+      // impact: dot squashes, heading shakes, the theme chain swings (ThemeCord listens)
+      .call(() => dispatchEvent(new Event('slam')))
+      .to(dot, { scaleX: 1.5, scaleY: 0.55, transformOrigin: '50% 85%', duration: 0.07, yoyo: true, repeat: 1 })
+      .to(h1, { y: 8, duration: 0.05, yoyo: true, repeat: 3, ease: 'none' }, '<')
+      .from('.hero .sub', { y: 20, opacity: 0 }, '<0.15')
+      .from('.hero .keys', { y: 20, opacity: 0 }, '<0.1');
+  });
+</script>

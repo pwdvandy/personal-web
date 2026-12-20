@@ -1,0 +1,128 @@
+---
+// A big heading split into words of single letters, so each letter can move on
+// its own. roll="in" rolls the letters in from the left as the surrounding
+// section scrolls in, roll="out" rolls them off to the right as it scrolls away.
+// Needs a section with view-timeline: --section around it for the roll.
+interface Props {
+  text: string;
+  level?: 'h1' | 'h2';
+  roll?: 'in' | 'out';
+}
+
+const { text, level: Tag = 'h2', roll } = Astro.props;
+
+// --d delays each letter's scroll roll, rightmost first
+const words = text.split(' ');
+const n = words.join('').length;
+let i = 0;
+const letters = words.map((w) => [...w].map((c) => ({ c, d: `${((n - 1 - i++) / n) * 50}%` })));
+---
+
+<Tag class:list={['split', roll && `roll-${roll}`]} aria-label={text}>
+  {letters.map((w, j) => (
+    <>{j > 0 && ' '}<span class="word" aria-hidden="true">{w.map(({ c, d }) => <span class="ch" style={`--d:${d}`}>{c}</span>)}</span></>
+  ))}
+</Tag>
+
+<style>
+  .split {
+    font-size: clamp(3rem, 12vw, 12rem);
+    font-weight: 800;
+    line-height: 0.9;
+    /* Tighter than this and letters like "rn" fuse at this weight */
+    letter-spacing: -0.03em;
+  }
+
+  .word, .ch { display: inline-block; }
+
+  /* Uses translate/rotate, so a GSAP transform on the letters stacks on top
+     instead of fighting it (see the hero script for the one catch) */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .roll-out .ch {
+        animation: roll-out linear forwards;
+        animation-timeline: --section;
+        animation-range: exit var(--d) exit calc(var(--d) + 50%);
+      }
+
+      .roll-in .ch {
+        animation: roll-in linear backwards;
+        animation-timeline: --section;
+        animation-range: entry var(--d) entry calc(var(--d) + 50%);
+      }
+    }
+  }
+
+  @keyframes roll-in { from { translate: -100vw; rotate: -3turn; } }
+  @keyframes roll-out { to { translate: 100vw; rotate: 3turn; } }
+
+  /* Phones: one word per line */
+  @media (width < 40rem) {
+    .word { display: block; }
+  }
+</style>
+
+<script>
+  // Each letter sits in its own box for the animations, which drops the font's
+  // kerning. Measure every letter pair as plain text to restore it, and keep
+  // MIN_GAP of clear space between the glyphs' ink, since tight tracking fuses
+  // pairs like "kt" at heavy weights. Margins are in em to hold at any size.
+  const MIN_GAP = 0.01; // em
+  document.fonts.ready.then(() => {
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
+    for (const h of document.querySelectorAll('.split')) {
+      const { fontWeight, fontFamily, fontSize } = getComputedStyle(h);
+      const em = parseFloat(fontSize);
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position: absolute; visibility: hidden; white-space: pre';
+      h.append(probe);
+      const width = (text: string) => {
+        probe.textContent = text;
+        return probe.getBoundingClientRect().width;
+      };
+
+      // Resizing the canvas resets its state, so set the font after
+      const W = Math.ceil(3 * em), H = Math.ceil(2 * em);
+      Object.assign(ctx.canvas, { width: W, height: H });
+      ctx.font = `${fontWeight} ${em}px ${fontFamily}`;
+
+      // Per pixel row: leftmost and rightmost inked column, relative to the glyph's origin
+      const ink = (ch: string) => {
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillText(ch, em, 1.5 * em);
+        const data = ctx.getImageData(0, 0, W, H).data;
+        const rows: ([number, number] | null)[] = [];
+        for (let y = 0; y < H; y++) {
+          let lo = -1, hi = -1;
+          for (let x = 0; x < W; x++) {
+            // Alpha cutoff skips the faint antialiased edge
+            if (data[(y * W + x) * 4 + 3] > 96) {
+              if (lo < 0) lo = x;
+              hi = x;
+            }
+          }
+          rows.push(lo < 0 ? null : [lo - em, hi - em]);
+        }
+        return rows;
+      };
+
+      for (const word of h.querySelectorAll('.word')) {
+        const chars = [...word.children] as HTMLElement[];
+        const text = chars.map((c) => c.textContent!);
+        const inks = text.map((c) => ink(c));
+        for (let i = 1; i < chars.length; i++) {
+          const [a, b] = [text[i - 1], text[i]];
+          const shift = width(a + b) - width(b); // where b starts, measured from a
+          let gap = Infinity;
+          inks[i - 1].forEach((ra, y) => {
+            const rb = inks[i][y];
+            if (ra && rb) gap = Math.min(gap, shift + rb[0] - ra[1] - 1);
+          });
+          const push = Math.max(0, MIN_GAP * em - gap);
+          chars[i].style.marginLeft = `${(shift - width(a) + push) / em}em`;
+        }
+      }
+      probe.remove();
+    }
+  });
+</script>

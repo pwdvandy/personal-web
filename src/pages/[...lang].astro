@@ -3,16 +3,17 @@ import Base from '../layouts/Base.astro';
 import Journey from '../components/Journey.astro';
 import Contact from '../components/Contact.astro';
 import Key from '../components/Key.astro';
+import Hero from '../components/Hero.astro';
+import SplitHeading from '../components/SplitHeading.astro';
 
 // / is English, /sk/ is Slovak
 export function getStaticPaths() {
   return [{ params: { lang: undefined } }, { params: { lang: 'sk' } }];
 }
 
-// The hero animation expects two words, the second ending in a dot
 const copy = {
   en: {
-    greeting: ['Hello', 'there.'],
+    greeting: 'Hello there.',
     sub: 'Glad to see you on my page.',
     time: 'I have time',
     point: 'Straight to the point',
@@ -29,7 +30,7 @@ const copy = {
     ],
   },
   sk: {
-    greeting: ['Zdravím', 'ťa.'],
+    greeting: 'Zdravím ťa.',
     sub: 'Rád ťa vidím na mojej stránke.',
     time: 'Mám čas',
     point: 'Rovno k veci',
@@ -49,39 +50,16 @@ const copy = {
 
 const t = copy[Astro.params.lang === 'sk' ? 'sk' : 'en'];
 const ids = ['journey', 'interests', 'projects', 'cv', 'contact'];
-
-// Splits text into words of letters. --d delays each letter's scroll roll, rightmost first.
-function letters(text: string) {
-  const words = text.split(' ');
-  const n = words.join('').length;
-  let i = 0;
-  return words.map((w) => [...w].map((c) => ({ c, d: `${((n - 1 - i++) / n) * 50}%` })));
-}
 ---
 
 <Base title="Tomas Boda">
   <main>
     {/* Shown only in the straight-to-the-point view, which needs JS */}
     <Key shortcut="Escape" class="back"><span aria-hidden="true">←</span>{' '}{t.back}</Key>
-    <section class="hero">
-      <h1 aria-label={t.greeting.join(' ')}>
-        {letters(t.greeting.join(' ')).map((w, i) => (
-          <>{i > 0 && ' '}<span class="word" aria-hidden="true">{w.map(({ c, d }) => <span class="ch" style={`--d:${d}`}>{c}</span>)}</span></>
-        ))}
-      </h1>
-      <p class="sub">{t.sub}</p>
-      <div class="keys">
-        <Key shortcut=" " href="#journey" class="space">{t.time}</Key>
-        <Key shortcut="Enter" href="#cv" class="enter" dark>{t.point}{' '}<span aria-hidden="true">↵</span></Key>
-      </div>
-    </section>
+    <Hero greeting={t.greeting} sub={t.sub} time={t.time} point={t.point} />
     {ids.map((id, i) => (
       <section id={id}>
-        <h2 aria-label={t.sections[i]}>
-          {letters(t.sections[i]).map((w, j) => (
-            <>{j > 0 && ' '}<span class="word" aria-hidden="true">{w.map(({ c, d }) => <span class="ch" style={`--d:${d}`}>{c}</span>)}</span></>
-          ))}
-        </h2>
+        <SplitHeading text={t.sections[i]} roll={id === 'journey' ? 'in' : undefined} />
         {id === 'journey' && <><p>{t.journeyIntro}</p><Journey items={t.journey} /></>}
         {id === 'cv' && <p>{t.cv}</p>}
         {id === 'contact' && <Contact t={t.contact} />}
@@ -91,11 +69,19 @@ function letters(text: string) {
 </Base>
 
 <style>
-  section {
+  /* :global so the hero's section, rendered by Hero, gets it too */
+  main > :global(section) {
     min-height: 100dvh;
     padding: var(--space);
     /* Letters roll in and out from off-screen */
     overflow-x: clip;
+  }
+
+  /* SplitHeading rolls its letters on this */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      main > :global(section) { view-timeline: --section; }
+    }
   }
 
   /* Title and intro on top, the road centered in the space left below */
@@ -105,68 +91,9 @@ function letters(text: string) {
     gap: 1.5rem;
   }
 
-  .hero {
-    position: relative;
-    display: grid;
-    place-content: center start;
-    gap: 1.5rem;
-  }
-
-  h1, h2 {
-    font-size: clamp(3rem, 12vw, 12rem);
-    font-weight: 800;
-    line-height: 0.9;
-    /* Tighter than this and letters like "rn" fuse at this weight */
-    letter-spacing: -0.03em;
-  }
-
-  h1 { white-space: nowrap; }
-
-  .word, .ch { display: inline-block; }
-
-  /* The hero heading rolls off to the right as you scroll away, and "My journey"
-     rolls in from the left. Uses translate/rotate, so GSAP's transform on the
-     hero letters stacks on top instead of fighting it (see the script for the
-     one catch). */
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      section { view-timeline: --section; }
-
-      .hero .ch {
-        animation: roll-out linear forwards;
-        animation-timeline: --section;
-        animation-range: exit var(--d) exit calc(var(--d) + 50%);
-      }
-
-      #journey .ch {
-        animation: roll-in linear backwards;
-        animation-timeline: --section;
-        animation-range: entry var(--d) entry calc(var(--d) + 50%);
-      }
-    }
-  }
-
-  @keyframes roll-in { from { translate: -100vw; rotate: -3turn; } }
-  @keyframes roll-out { to { translate: 100vw; rotate: 3turn; } }
-
   p {
     font-size: clamp(1.1rem, 2.5vw, 1.75rem);
     color: var(--muted);
-  }
-
-  /* Pinned to the bottom center of the hero */
-  .keys {
-    position: absolute;
-    inset: auto var(--space) var(--space);
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 1rem;
-  }
-
-  .keys :global(.space) {
-    min-width: min(22rem, 100%);
-    text-align: left;
   }
 
   main :global(.back) { display: none; }
@@ -196,7 +123,7 @@ function letters(text: string) {
   }
 
   /* :not() with ids, to outrank #journey's own display */
-  :global(html.direct) section:not(#cv, #contact) { display: none; }
+  :global(html.direct) main > :global(section:not(#cv, #contact)) { display: none; }
 
   :global(html.direct) :is(#cv, #contact) {
     display: grid;
@@ -208,19 +135,7 @@ function letters(text: string) {
     box-shadow: 0 6px 0 var(--fg);
   }
 
-  :global(html.direct) :is(#cv, #contact) h2 { font-size: clamp(2.5rem, 6vw, 4.5rem); }
-
-  /* Phones: one word per line, keys sit centered under the text */
-  @media (width < 40rem) {
-    .hero { place-content: center stretch; }
-    h1 { font-size: 24vw; }
-    .word { display: block; }
-
-    .keys {
-      position: static;
-      margin-top: 1.5rem;
-    }
-  }
+  :global(html.direct) :is(#cv, #contact) :global(h2) { font-size: clamp(2.5rem, 6vw, 4.5rem); }
 </style>
 
 <script>
@@ -230,125 +145,6 @@ function letters(text: string) {
   import { Physics2DPlugin } from 'gsap/Physics2DPlugin';
 
   gsap.registerPlugin(ScrollToPlugin, ScrollTrigger, Physics2DPlugin);
-
-  // Each letter sits in its own box for the animations, which drops the font's
-  // kerning. Measure every letter pair as plain text to restore it, and keep
-  // MIN_GAP of clear space between the glyphs' ink, since tight tracking fuses
-  // pairs like "kt" at heavy weights. Margins are in em to hold at any size.
-  const MIN_GAP = 0.01; // em
-  document.fonts.ready.then(() => {
-    const ctx = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
-    for (const h of document.querySelectorAll('h1, h2')) {
-      const { fontWeight, fontFamily, fontSize } = getComputedStyle(h);
-      const em = parseFloat(fontSize);
-      const probe = document.createElement('span');
-      probe.style.cssText = 'position: absolute; visibility: hidden; white-space: pre';
-      h.append(probe);
-      const width = (text: string) => {
-        probe.textContent = text;
-        return probe.getBoundingClientRect().width;
-      };
-
-      // Resizing the canvas resets its state, so set the font after
-      const W = Math.ceil(3 * em), H = Math.ceil(2 * em);
-      Object.assign(ctx.canvas, { width: W, height: H });
-      ctx.font = `${fontWeight} ${em}px ${fontFamily}`;
-
-      // Per pixel row: leftmost and rightmost inked column, relative to the glyph's origin
-      const ink = (ch: string) => {
-        ctx.clearRect(0, 0, W, H);
-        ctx.fillText(ch, em, 1.5 * em);
-        const data = ctx.getImageData(0, 0, W, H).data;
-        const rows: ([number, number] | null)[] = [];
-        for (let y = 0; y < H; y++) {
-          let lo = -1, hi = -1;
-          for (let x = 0; x < W; x++) {
-            // Alpha cutoff skips the faint antialiased edge
-            if (data[(y * W + x) * 4 + 3] > 96) {
-              if (lo < 0) lo = x;
-              hi = x;
-            }
-          }
-          rows.push(lo < 0 ? null : [lo - em, hi - em]);
-        }
-        return rows;
-      };
-
-      for (const word of h.querySelectorAll('.word')) {
-        const chars = [...word.children] as HTMLElement[];
-        const text = chars.map((c) => c.textContent!);
-        const inks = text.map((c) => ink(c));
-        for (let i = 1; i < chars.length; i++) {
-          const [a, b] = [text[i - 1], text[i]];
-          const shift = width(a + b) - width(b); // where b starts, measured from a
-          let gap = Infinity;
-          inks[i - 1].forEach((ra, y) => {
-            const rb = inks[i][y];
-            if (ra && rb) gap = Math.min(gap, shift + rb[0] - ra[1] - 1);
-          });
-          const push = Math.max(0, MIN_GAP * em - gap);
-          chars[i].style.marginLeft = `${(shift - width(a) + push) / em}em`;
-        }
-      }
-      probe.remove();
-    }
-  });
-
-  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
-    const h1 = document.querySelector('h1')!;
-    const [hello, there] = h1.children;
-    const [h, e, ...mid] = [...hello.children] as HTMLElement[];
-    const o = mid.pop()!;
-    const drops = mid.filter((_, i) => i % 2 === 0);
-    const shoots = mid.filter((_, i) => i % 2 === 1);
-    const rest = [...there.children] as HTMLElement[];
-    const dot = rest.pop()!;
-    const roll = () => innerWidth - o.offsetLeft;
-
-    // GSAP folds an element's CSS translate/rotate into its own transform the
-    // first time it reads it, which for a tween is when it starts. Landing
-    // mid-page (/#journey) has the CSS roll-out applied by then, so the offset
-    // sticks. Read the letters now, with the roll switched off.
-    const chars = [...h1.querySelectorAll<HTMLElement>('.ch')];
-    chars.forEach((c) => (c.style.animation = 'none'));
-    gsap.set(chars, { x: 0 });
-    chars.forEach((c) => (c.style.animation = ''));
-
-    gsap.timeline({ defaults: { duration: 0.7, ease: 'power3.out' } })
-      // first letter grows up out of the baseline
-      .from(h, { scaleY: 0, transformOrigin: '50% 100%', ease: 'back.out(2)' })
-      // second pops and spins
-      .from(e, { scale: 0, rotate: -120, ease: 'back.out(3)' }, '-=0.45')
-      // middle letters: every other one drops in and bounces, the rest shoot up
-      .from(drops, { yPercent: -150, opacity: 0, ease: 'bounce.out', duration: 0.9, stagger: 0.24 }, '-=0.45')
-      .from(shoots, { yPercent: 150, opacity: 0, ease: 'back.out(2.5)', stagger: 0.24 }, '<0.12')
-      // last rolls in from the right: rotation matches distance / circumference
-      // ponytail: 50% 60% is the o's optical center for system-ui; retune if the font changes
-      .from(o, {
-        x: roll,
-        rotate: () => (roll() / (Math.PI * o.offsetWidth)) * 360,
-        transformOrigin: '50% 60%',
-        ease: 'power2.out',
-        duration: 1.1,
-      }, '-=0.5')
-      // "there" tumbles up letter by letter
-      .from(rest, {
-        yPercent: 120,
-        rotate: (i) => (i % 2 ? 25 : -25),
-        scale: 0.4,
-        opacity: 0,
-        stagger: 0.07,
-        ease: 'back.out(2)',
-      }, '-=0.6')
-      // dot slams down from the top of the screen
-      .from(dot, { y: () => -innerHeight, ease: 'power4.in', duration: 0.4 }, '-=0.2')
-      // impact: dot squashes, heading shakes, the theme chain swings (ThemeCord listens)
-      .call(() => dispatchEvent(new Event('slam')))
-      .to(dot, { scaleX: 1.5, scaleY: 0.55, transformOrigin: '50% 85%', duration: 0.07, yoyo: true, repeat: 1 })
-      .to(h1, { y: 8, duration: 0.05, yoyo: true, repeat: 3, ease: 'none' }, '<')
-      .from('.sub', { y: 20, opacity: 0 }, '<0.15')
-      .from('.keys', { y: 20, opacity: 0 }, '<0.1');
-  });
 
   // The journey intro rises in once "My journey" has rolled in. The CSS roll
   // finishes as the section reaches the top of the screen, so that's the cue.
