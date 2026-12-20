@@ -1,0 +1,98 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+// A keycap. With a shortcut it also answers to that key on the keyboard: it goes
+// down on keydown and fires on release. A link with href, a button without.
+// aria-current keeps it held down and lit, like a key that's switched on.
+// Size it from outside with --pad, --radius and --depth.
+interface Props extends Omit<HTMLAttributes<'a'>, 'type'> {
+  shortcut?: string; // KeyboardEvent.key, e.g. ' ', 'Enter', 'Escape'
+  type?: 'button' | 'submit';
+  dark?: boolean;
+}
+
+const { shortcut, href, type = 'button', dark, class: className, ...attrs } = Astro.props;
+const Tag = href ? 'a' : 'button';
+---
+
+<Tag
+  class:list={['key', className, { dark }]}
+  href={href}
+  type={href ? undefined : type}
+  data-key={shortcut}
+  aria-keyshortcuts={shortcut === ' ' ? 'Space' : shortcut}
+  {...attrs}
+>
+  <span class="cap"><slot /></span>
+</Tag>
+
+<style>
+  /* GSAP moves the key (the blast, fade-ins) and CSS presses only the cap. GSAP
+     leaves translate: none inline on what it animates, which would block a
+     press on the same element. */
+  .key {
+    display: inline-block;
+    padding: 0;
+    font: inherit;
+    font-size: 1rem;
+    color: inherit;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    &:hover { color: inherit; }
+  }
+
+  /* The bottom shadow is the key's depth, pressing removes it */
+  .cap {
+    display: block;
+    padding: var(--pad, 0.9em 1.2em);
+    background: var(--bg);
+    border: 1.5px solid var(--fg);
+    border-radius: var(--radius, 0.6rem);
+    box-shadow: 0 var(--depth, 5px) 0 var(--fg);
+    transition: translate 0.08s, box-shadow 0.08s;
+  }
+
+  .dark .cap, [aria-current] .cap {
+    color: var(--bg);
+    background: var(--fg);
+  }
+
+  .dark .cap { box-shadow: 0 var(--depth, 5px) 0 var(--muted); }
+
+  .key:is(:active, .down, [aria-current]) .cap {
+    translate: 0 var(--depth, 5px);
+    box-shadow: none;
+  }
+</style>
+
+<script>
+  // Only keys you can see answer. Skipped while typing, and Space and Return also
+  // while focus is on a button or link, where they already do something, or when
+  // their key is scrolled off screen, so Space scrolls the page as usual.
+  function keyFor(e: KeyboardEvent): HTMLElement | null {
+    if (e.metaKey || e.ctrlKey || e.altKey || !(e.target instanceof Element)) return null;
+    if (e.target.closest('input, textarea, select, [contenteditable]')) return null;
+    const key = document.querySelector<HTMLElement>(`.key[data-key="${CSS.escape(e.key)}"]`);
+    if (!key?.checkVisibility()) return null;
+    if (e.key === 'Escape') return key;
+    const { top, bottom } = key.getBoundingClientRect();
+    return e.target.closest('button, a') || bottom < 0 || top > innerHeight ? null : key;
+  }
+
+  addEventListener('keydown', (e) => {
+    const key = keyFor(e);
+    if (!key) return;
+    e.preventDefault(); // Space would scroll the page
+    key.classList.add('down');
+  });
+
+  addEventListener('keyup', (e) => {
+    const key = keyFor(e);
+    if (!key?.classList.contains('down')) return;
+    key.classList.remove('down');
+    key.click();
+  });
+</script>

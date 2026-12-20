@@ -15,7 +15,11 @@
 [data-theme='light'] { color-scheme: light; }
 [data-theme='dark'] { color-scheme: dark; }
 
-html { -webkit-font-smoothing: antialiased; }
+html {
+  -webkit-font-smoothing: antialiased;
+  /* Keeps the layout still when the page gets short enough to drop its scrollbar */
+  scrollbar-gutter: stable;
+}
 
 body {
   min-height: 100dvh;

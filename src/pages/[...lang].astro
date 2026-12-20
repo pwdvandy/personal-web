@@ -1,6 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import Journey from '../components/Journey.astro';
+import Contact from '../components/Contact.astro';
+import Key from '../components/Key.astro';
 
 // / is English, /sk/ is Slovak
 export function getStaticPaths() {
@@ -16,6 +18,9 @@ const copy = {
     point: 'Straight to the point',
     sections: ['My journey', 'Interests', 'Projects', 'CV', 'Contact'],
     journeyIntro: "Where I've been so far.",
+    back: 'Back to the page',
+    cv: 'Short CV summary goes here.',
+    contact: { name: 'Name', email: 'Email', message: 'Message', send: 'Send' },
     journey: [
       { when: '20XX', title: 'Milestone one', text: 'Short placeholder line.', more: 'Longer placeholder text that shows when the card opens.' },
       { when: '20XX', title: 'Milestone two', text: 'Short placeholder line.', more: 'Longer placeholder text that shows when the card opens.' },
@@ -30,6 +35,9 @@ const copy = {
     point: 'Rovno k veci',
     sections: ['Moja cesta', 'Záujmy', 'Projekty', 'Životopis', 'Kontakt'],
     journeyIntro: 'Kade som doteraz prešiel.',
+    back: 'Späť na stránku',
+    cv: 'Sem príde krátky životopis.',
+    contact: { name: 'Meno', email: 'E-mail', message: 'Správa', send: 'Odoslať' },
     journey: [
       { when: '20XX', title: 'Prvý míľnik', text: 'Krátky zástupný text.', more: 'Dlhší zástupný text, ktorý sa ukáže po otvorení karty.' },
       { when: '20XX', title: 'Druhý míľnik', text: 'Krátky zástupný text.', more: 'Dlhší zástupný text, ktorý sa ukáže po otvorení karty.' },
@@ -53,6 +61,8 @@ function letters(text: string) {
 
 <Base title="Tomas Boda">
   <main>
+    {/* Shown only in the straight-to-the-point view, which needs JS */}
+    <Key shortcut="Escape" class="back"><span aria-hidden="true">←</span>{' '}{t.back}</Key>
     <section class="hero">
       <h1 aria-label={t.greeting.join(' ')}>
         {letters(t.greeting.join(' ')).map((w, i) => (
@@ -61,10 +71,8 @@ function letters(text: string) {
       </h1>
       <p class="sub">{t.sub}</p>
       <div class="keys">
-        <a class="key space" href="#journey" data-key=" " aria-keyshortcuts="Space">{t.time}</a>
-        <a class="key enter" href="#cv" data-key="Enter" aria-keyshortcuts="Enter">
-          {t.point} <span aria-hidden="true">↵</span>
-        </a>
+        <Key shortcut=" " href="#journey" class="space">{t.time}</Key>
+        <Key shortcut="Enter" href="#cv" class="enter" dark>{t.point}{' '}<span aria-hidden="true">↵</span></Key>
       </div>
     </section>
     {ids.map((id, i) => (
@@ -75,6 +83,8 @@ function letters(text: string) {
           ))}
         </h2>
         {id === 'journey' && <><p>{t.journeyIntro}</p><Journey items={t.journey} /></>}
+        {id === 'cv' && <p>{t.cv}</p>}
+        {id === 'contact' && <Contact t={t.contact} />}
       </section>
     ))}
   </main>
@@ -154,37 +164,51 @@ function letters(text: string) {
     gap: 1rem;
   }
 
-  /* Keycaps: the bottom shadow is the key's depth, pressing removes it */
-  .key {
-    font-size: 1rem;
-    color: inherit;
-    text-decoration: none;
-    background: none;
-    padding: 0.9em 1.2em;
-    border: 1.5px solid var(--fg);
-    border-radius: 0.6rem;
-    box-shadow: 0 5px 0 var(--fg);
-    cursor: pointer;
-    transition: translate 0.08s, box-shadow 0.08s;
-
-    &:hover { color: inherit; }
-
-    &:active, &.down {
-      translate: 0 5px;
-      box-shadow: 0 0 0 var(--fg);
-    }
-  }
-
-  .space {
+  .keys :global(.space) {
     min-width: min(22rem, 100%);
     text-align: left;
   }
 
-  .enter {
-    background: var(--fg);
-    &, &:hover { color: var(--bg); }
-    box-shadow: 0 5px 0 var(--muted);
+  main :global(.back) { display: none; }
+
+  /* Straight to the point: the rest of the page steps aside and the CV and
+     contact form sit side by side as two blocks, the CV taking whatever width
+     the form leaves. Scrolls like any page. */
+  :global(html.direct) main {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-content: center;
+    align-items: start;
+    gap: var(--space);
+    min-height: 100dvh;
+    /* Clear of the language keys and the lamp */
+    padding: 9rem var(--space) var(--space);
   }
+
+  @media (width >= 56rem) {
+    :global(html.direct) main { grid-template-columns: minmax(0, 1fr) 30rem; }
+  }
+
+  :global(html.direct) main :global(.back) {
+    display: block;
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  /* :not() with ids, to outrank #journey's own display */
+  :global(html.direct) section:not(#cv, #contact) { display: none; }
+
+  :global(html.direct) :is(#cv, #contact) {
+    display: grid;
+    gap: 1.5rem;
+    min-height: auto;
+    padding: clamp(1.5rem, 4vw, 2.5rem);
+    border: 1.5px solid var(--fg);
+    border-radius: 1rem;
+    box-shadow: 0 6px 0 var(--fg);
+  }
+
+  :global(html.direct) :is(#cv, #contact) h2 { font-size: clamp(2.5rem, 6vw, 4.5rem); }
 
   /* Phones: one word per line, keys sit centered under the text */
   @media (width < 40rem) {
@@ -203,8 +227,9 @@ function letters(text: string) {
   import { gsap } from 'gsap';
   import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
   import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { Physics2DPlugin } from 'gsap/Physics2DPlugin';
 
-  gsap.registerPlugin(ScrollToPlugin, ScrollTrigger);
+  gsap.registerPlugin(ScrollToPlugin, ScrollTrigger, Physics2DPlugin);
 
   // Each letter sits in its own box for the animations, which drops the font's
   // kerning. Measure every letter pair as plain text to restore it, and keep
@@ -342,6 +367,7 @@ function letters(text: string) {
   // and no JS fall back to the plain anchor jump.
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
     const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented) return; // already handled, like the straight-to-the-point key
       const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
       const target = link && document.querySelector(link.hash);
       if (!target) return;
@@ -353,27 +379,103 @@ function letters(text: string) {
     return () => removeEventListener('click', onClick);
   });
 
-  // Space and Return press the matching key: it goes down on keydown and fires on release.
-  // Skipped while focus is on a control, where those keys already do something,
-  // and once the hero is scrolled away, so Space scrolls the page as usual.
-  function keyFor(e: KeyboardEvent): HTMLElement | null {
-    if (e.metaKey || e.ctrlKey || e.altKey) return null;
-    if (scrollY > innerHeight / 2) return null;
-    if ((e.target as Element).closest('button, a, input, textarea, select, [contenteditable]')) return null;
-    return document.querySelector(`.key[data-key="${CSS.escape(e.key)}"]`);
+  // Straight to the point: what's on screen is blasted away, then html.direct
+  // leaves just the CV and contact form. Back puts the page together again,
+  // scrolled to where it was. Without JS the key is a plain link to the CV.
+  const root = document.documentElement;
+  const point = document.querySelector<HTMLAnchorElement>('.enter')!;
+  const back = document.querySelector<HTMLButtonElement>('.back')!;
+  let scrolled = 0;
+
+  function enter() {
+    root.classList.add('direct');
+    scrollTo({ top: 0, behavior: 'instant' });
+    ScrollTrigger.refresh();
+    back.focus({ preventScroll: true });
   }
 
-  addEventListener('keydown', (e) => {
-    const key = keyFor(e);
-    if (!key) return;
-    e.preventDefault(); // Space would scroll the page
-    key.classList.add('down');
+  function leave() {
+    root.classList.remove('direct');
+    scrollTo({ top: scrolled, behavior: 'instant' });
+    ScrollTrigger.refresh();
+  }
+
+  let toDirect = enter;
+  let toPage = leave;
+
+  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    // Only what's on screen breaks off, and a piece inside another rides along
+    const PIECES = 'h1 .ch, h2 .ch, main p, main .key, .track';
+    // Tuning: px/s², px/s
+    const GRAVITY = 3200;
+    const BLAST = 900; // push at the button, fading with distance
+    const LIFT = [100, 350]; // random upward kick on top of the blast
+    const SPREAD = 3000; // how fast the blast travels out from the button
+    const { random } = gsap.utils;
+    let blast: gsap.core.Timeline | undefined;
+
+    toDirect = () => {
+      blast?.progress(0).kill();
+      const all = [...document.querySelectorAll<HTMLElement>(PIECES)];
+      const pieces = all.filter((p) => {
+        const r = p.getBoundingClientRect();
+        const seen = r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+        return seen && !all.some((o) => o !== p && o.contains(p));
+      });
+
+      // GSAP bakes CSS translate/rotate into its transform on first read, which
+      // would double the letters' scroll roll. Read them with the roll off.
+      pieces.forEach((p) => (p.style.animation = 'none'));
+      gsap.set(pieces, { x: '+=0' });
+      pieces.forEach((p) => (p.style.animation = ''));
+
+      const o = point.getBoundingClientRect();
+      const ox = o.left + o.width / 2;
+      const oy = o.top + o.height / 2;
+
+      blast = gsap.timeline({
+        onComplete: () => {
+          enter();
+          gsap.from('.back, #cv, #contact', { y: 40, opacity: 0, duration: 0.6, ease: 'back.out(1.6)', stagger: 0.08 });
+        },
+      });
+      for (const p of pieces) {
+        const r = p.getBoundingClientRect();
+        const dx = r.left + r.width / 2 - ox;
+        const dy = r.top + r.height / 2 - oy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const force = BLAST * Math.exp(-dist / 500) + 150;
+        const vx = (dx / dist) * force + random(-120, 120);
+        const vy = (dy / dist) * force - random(LIFT[0], LIFT[1]);
+        // Time until it's fully below the screen: solve fall = vy·t + g·t²/2
+        const fall = innerHeight - r.top + Math.hypot(r.width, r.height);
+        const t = (-vy + Math.sqrt(vy * vy + 2 * GRAVITY * fall)) / GRAVITY;
+        blast.to(p, {
+          physics2D: { velocity: Math.hypot(vx, vy), angle: (Math.atan2(vy, vx) * 180) / Math.PI, gravity: GRAVITY },
+          rotation: `+=${random(-400, 400) * t}`,
+          duration: t,
+          ease: 'none',
+        }, dist / SPREAD);
+      }
+    };
+
+    // Rewinding flies every piece back up into place
+    toPage = () => {
+      leave();
+      blast?.timeScale(2).reverse();
+    };
+
+    return () => {
+      blast?.progress(0).kill();
+      toDirect = enter;
+      toPage = leave;
+    };
   });
 
-  addEventListener('keyup', (e) => {
-    const key = keyFor(e);
-    if (!key?.classList.contains('down')) return;
-    key.classList.remove('down');
-    key.click();
+  point.addEventListener('click', (e) => {
+    e.preventDefault();
+    scrolled = scrollY;
+    toDirect();
   });
+  back.addEventListener('click', () => toPage());
 </script>

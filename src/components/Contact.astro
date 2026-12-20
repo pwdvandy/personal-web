@@ -1,0 +1,56 @@
+---
+import Key from './Key.astro';
+
+interface Props {
+  t: { name: string; email: string; message: string; send: string };
+}
+
+const { t } = Astro.props;
+---
+
+{/* ponytail: nothing is sent yet; give the form an action when there's somewhere to send it */}
+<form class="contact" method="post">
+  <label>{t.name}<input name="name" autocomplete="name" required /></label>
+  <label>{t.email}<input name="email" type="email" autocomplete="email" required /></label>
+  <label>{t.message}<textarea name="message" rows="4" required></textarea></label>
+  <Key type="submit" class="send" dark>{t.send}</Key>
+</form>
+
+<style>
+  form {
+    display: grid;
+    gap: 1rem;
+  }
+
+  label {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  input, textarea {
+    font: inherit;
+    font-size: 1rem;
+    color: var(--fg);
+    background: none;
+    padding: 0.7em 0.9em;
+    border: 1.5px solid var(--fg);
+    border-radius: 0.6rem;
+    transition: box-shadow 0.08s;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 3px 0 var(--fg);
+    }
+  }
+
+  textarea { resize: vertical; }
+
+  form :global(.send) { justify-self: end; }
+</style>
+
+<script>
+  // No endpoint yet, so don't post to the static page
+  document.querySelector('form.contact')?.addEventListener('submit', (e) => e.preventDefault());
+</script>

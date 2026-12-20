@@ -1,4 +1,6 @@
 ---
+import Key from './Key.astro';
+
 // Two small keycaps; the current language stays pressed in.
 // Plain links, so switching is a page load and the hero animation plays again.
 interface Props {
@@ -11,9 +13,9 @@ const { lang, path } = Astro.props;
 
 <nav class="lang" aria-label={lang === 'sk' ? 'Jazyk' : 'Language'}>
   {(['en', 'sk'] as const).map((code) => (
-    <a href={code === 'sk' ? '/sk' + path : path} hreflang={code} lang={code} aria-current={code === lang ? 'page' : undefined}>
+    <Key href={code === 'sk' ? '/sk' + path : path} hreflang={code} lang={code} aria-current={code === lang ? 'page' : undefined}>
       {code.toUpperCase()}
-    </a>
+    </Key>
   ))}
 </nav>
 
@@ -30,30 +32,14 @@ const { lang, path } = Astro.props;
     view-transition-name: lang;
   }
 
-  a {
+  .lang :global(.key) {
+    --pad: 0.35em 0.55em;
+    --radius: 0.45rem;
+    --depth: 3px;
     min-width: 2.6em;
-    padding: 0.35em 0.55em;
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.05em;
     text-align: center;
-    text-decoration: none;
-    background: var(--bg);
-    border: 1.5px solid var(--fg);
-    border-radius: 0.45rem;
-    box-shadow: 0 3px 0 var(--fg);
-    transition: translate 0.08s, box-shadow 0.08s;
-
-    &:hover { color: inherit; }
-
-    &:active, &[aria-current] {
-      translate: 0 3px;
-      box-shadow: 0 0 0 var(--fg);
-    }
-
-    &[aria-current] {
-      background: var(--fg);
-      color: var(--bg);
-    }
   }
 </style>
